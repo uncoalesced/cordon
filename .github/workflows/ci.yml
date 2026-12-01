@@ -189,6 +189,7 @@ jobs:
           python -m pytest -q --no-cov tests/test_rust_hook.py tests/test_daemon.py
 
       - name: Benchmark (informational)
+        continue-on-error: true
         run: python scripts/bench_hook_rs.py --n 20
 
   linux-cgroup-e2e:

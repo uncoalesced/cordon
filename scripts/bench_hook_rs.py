@@ -100,7 +100,7 @@ def _start_daemon(port: int, data: Path, env: dict[str, str]) -> subprocess.Pope
     denv = dict(env, LOCALAPPDATA=str(data), XDG_DATA_HOME=str(data), HOME=str(data), USERPROFILE=str(data))
     proc = subprocess.Popen(
         [sys.executable, "-m", "cordon.wrapper.cli", "serve", "--port", str(port), "--run-root", str(data / "runs")],
-        env=denv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        env=denv, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
     )  # fmt: skip
     deadline = time.monotonic() + 15
     while time.monotonic() < deadline:
@@ -108,7 +108,11 @@ def _start_daemon(port: int, data: Path, env: dict[str, str]) -> subprocess.Pope
             return proc
         time.sleep(0.1)
     proc.kill()
-    raise SystemExit("bench daemon did not come up")
+    _, err = proc.communicate()
+    # daemon.log sits under the per-OS user data dir, wherever that lands inside `data`.
+    logs = "".join(f.read_text(errors="replace") for f in data.rglob("daemon.log"))
+    detail = err.decode(errors="replace") + logs
+    raise SystemExit(f"bench daemon did not come up (exit {proc.returncode})\n{detail}")
 
 
 def _pct(values: list[float], q: int) -> float:
