@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -347,3 +348,37 @@ def test_sampler_records_young_children_including_cordons_own(tmp_path):
         for proc in (tool, own):
             proc.kill()
             proc.wait(timeout=5)
+
+
+def test_run_does_not_burst_catch_up_ticks_after_a_long_stall(monkeypatch):
+    clock = {"now": 1000.0}
+    events: list[str] = []
+    sampler = TreeSampler(root_pid=os.getpid(), interval=1.0)
+
+    def fake_sample(self):
+        events.append("t")
+        if events.count("t") == 3:
+            clock["now"] += 60.0  # the machine slept mid-run
+        return object()
+
+    def fake_sleep(seconds: float):
+        events.append(" ")
+        clock["now"] += seconds
+
+    monkeypatch.setattr(TreeSampler, "sample_once", fake_sample)
+    monkeypatch.setattr(TreeSampler, "root_alive", lambda self: True)
+    monkeypatch.setattr(sampler_module.time, "monotonic", lambda: clock["now"])
+    monkeypatch.setattr(sampler_module.time, "sleep", fake_sleep)
+    sampler.run(max_samples=8)
+    assert events.count("t") == 8
+    assert max(len(burst) for burst in "".join(events).split()) <= 2
+
+
+def test_tracked_replaces_a_process_whose_pid_was_recycled():
+    import psutil
+
+    sampler = TreeSampler(root_pid=os.getpid())
+    sampler._procs[os.getpid()] = SimpleNamespace(pid=os.getpid())  # same pid, other process
+    fresh = psutil.Process(os.getpid())
+    assert sampler._tracked(fresh) is fresh
+    assert sampler._tracked(psutil.Process(os.getpid())) is fresh  # same process: kept
