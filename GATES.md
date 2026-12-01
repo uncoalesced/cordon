@@ -60,3 +60,27 @@ Baseline 2026-10-27 (origin/main f30002c): 492 passed, 2 skipped, coverage 92%. 
 - [ ] G14 Parentheses case study + sanitized example bundle, numbers regenerated
 - [ ] G15 README restructured, privacy/terms, SECURITY/CONTRIBUTING, CHANGELOG current
 - [ ] G16 all CI jobs green on PR
+
+## v2 sprint (L0 audit fixes)
+CHECK (all): `pytest -q` -> 579 passed, 2 skipped; only `test_doctor_*` fail locally, and they fail
+on feat/v2-platforms too (cordon.exe not installed for this interpreter; green in CI).
+`ruff check .` clean, `ruff format --check .` clean. Evidence 2026-12-02, Windows 11, py3.11.
+- [x] A1 session ids that could escape the run root are hashed to `sid-<sha1[:16]>`
+  CHECK: pytest tests/test_hook.py -k "unsafe_session_id or uuid_session_id"
+- [x] A2 sampler rebases its tick grid after a stall; recycled pids re-tracked
+  CHECK: pytest tests/test_sampler.py -k "burst or recycled"
+- [x] A3 explicit `--hint` overrides inherited AGENT_RESOURCE_HINT
+  CHECK: pytest tests/test_control_guard.py -k overrides_the_inherited
+- [x] A4 sizes under 1 MiB (memory:0, :512) fall back to the tier; 64M/100M stay valid
+  CHECK: pytest tests/test_control_intent.py -k absolute_sizes_parse
+- [x] A5 guard: try/finally cleanup on any exception; timeout kills the whole tree
+  CHECK: pytest tests/test_control_guard.py -k "grandchildren or escaping_exception"
+- [x] A6 `control run` returns 128+N for a child killed by signal N
+  CHECK: pytest tests/test_cli.py -k 128_plus_n
+- [x] A7 Windows hard cap is a hit only at peak >= limit; failed NtResumeProcess logged; kill_tree
+  CHECK: pytest tests/test_control_windows_job.py -k "under_the_cap or failed_resume or kill_tree"
+- [x] A8 contention: bind/spawn failure reaps workers already started; probe dir per pid
+  CHECK: pytest tests/test_control_contention.py tests/test_control_probe.py
+- [x] A9 e2e_control expects jobobject / stall_source job on Windows (scripts/e2e_control.py)
+- [x] A10 dead freeze/thaw path removed; one `_BYTES_PER_MB` (intent.py)
+- [x] A11 README + SECURITY.md: daemon is unauthenticated loopback, single-user machines only
