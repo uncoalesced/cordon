@@ -128,7 +128,7 @@ def sampler_running(run_dir: Path) -> bool:
     if recorded is None or not identity_matches(*recorded):
         return False
     try:
-        return "sample" in " ".join(psutil.Process(recorded[0]).cmdline())
+        return "sample" in psutil.Process(recorded[0]).cmdline()
     except psutil.AccessDenied:
         # Cannot see argv; a matching create_time is still strong evidence (old files have none).
         return recorded[1] is not None
