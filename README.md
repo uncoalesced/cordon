@@ -245,6 +245,11 @@ A few decisions worth knowing about:
 - When two calls overlap, a new process goes to whichever started most recently, and both calls
   get marked *shared* in the report.
 
+Under the default http transport, events go to `cordon serve`, a daemon listening on loopback
+(127.0.0.1) without authentication: any local user can post events to it. It's meant for
+single-user machines; on a shared multi-user host, install with `--transport command` instead.
+See [SECURITY.md](SECURITY.md).
+
 Every hook exits 0 no matter what goes wrong inside it. Failures go to `runs/<id>/cordon.log`,
 `sampler.stderr` or `finalize.stderr`. A broken measurement must never break the agent.
 
