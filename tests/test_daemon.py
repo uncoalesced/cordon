@@ -104,6 +104,24 @@ def test_browser_requests_and_non_json_are_refused(served, tmp_path: Path):
     assert not runs.exists() or not any(runs.iterdir())
 
 
+def test_protocol_header_absent_or_matching_is_accepted_mismatch_refused(served, tmp_path: Path, monkeypatch):
+    instance, port = served
+    warnings: list[str] = []
+    monkeypatch.setattr(instance.log, "warning", lambda msg, *a: warnings.append(msg % a))
+    json_ = {"Content-Type": "application/json"}
+
+    def pre(session: str) -> bytes:
+        return json.dumps({"hook_event_name": "PreToolUse", "session_id": session, "tool_name": "Bash"}).encode()
+
+    assert _raw_post(port, json_, pre("absent")) == 200  # Claude Code's own http hooks send no header
+    assert _raw_post(port, {**json_, daemon_module.PROTOCOL_HEADER: "1"}, pre("match")) == 200
+    assert _raw_post(port, {**json_, daemon_module.PROTOCOL_HEADER: "2"}, pre("mismatch")) == 426
+    runs = tmp_path / "runs"
+    assert (runs / "absent" / MARKERS_FILENAME).exists() and (runs / "match" / MARKERS_FILENAME).exists()
+    assert not (runs / "mismatch").exists()
+    assert warnings == ["refused hook client protocol '2', daemon speaks 1"]
+
+
 def test_bad_payload_never_fails_the_agent(served):
     _, port = served
     assert _raw_post(port, {"Content-Type": "application/json"}, b"not json") == 200

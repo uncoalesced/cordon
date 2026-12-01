@@ -21,3 +21,4 @@ runs/
 *.swp
 Thumbs.db
 desktop.ini
+rust/target/
