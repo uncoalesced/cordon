@@ -103,6 +103,18 @@ def test_missing_session_id_still_records(tmp_path: Path):
     assert marker.session_id == "unknown-session"
 
 
+@pytest.mark.parametrize("raw", ["../../x", "C:\\x", "/etc/x", "a/b", "..", "x" * 129])
+def test_unsafe_session_id_is_hashed_inside_run_root(tmp_path: Path, raw: str):
+    name = hook_module.session_id_of({"session_id": raw})
+    assert name.startswith("sid-") and not any(sep in name for sep in "/\\:")
+    assert (tmp_path / name).resolve().parent == tmp_path.resolve()
+
+
+def test_uuid_session_id_is_unchanged():
+    uuid = "0f8a7c2e-3b1d-4e5f-9a6b-7c8d9e0f1a2b"
+    assert hook_module.session_id_of({"session_id": uuid}) == uuid
+
+
 @pytest.mark.parametrize(
     "response,expected",
     [
