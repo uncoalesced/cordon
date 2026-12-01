@@ -79,7 +79,9 @@ def parse_size(text: str) -> int | None:
     multiplier = _SIZE_UNITS.get(unit)
     if multiplier is None:
         return None
-    return int(float(amount) * multiplier)
+    size = int(float(amount) * multiplier)
+    # Under 1 MiB is a typo (memory:0, memory:512), not a limit: fall back to the default tier.
+    return size if size >= _BYTES_PER_MB else None
 
 
 def memory_bytes_for_tier(tier: str, total_bytes: int | None = None) -> int | None:
@@ -164,8 +166,8 @@ class FeedbackPolicy:
     def threshold_s(self, duration_s: float) -> float:
         return max(self.floor_s, self.fraction * max(0.0, duration_s))
 
-    def triggered(self, stall_s: float, duration_s: float, froze: bool, oom_kills: int, limit_hits: int = 0) -> bool:
-        if froze or oom_kills > 0 or limit_hits > 0:
+    def triggered(self, stall_s: float, duration_s: float, oom_kills: int, limit_hits: int = 0) -> bool:
+        if oom_kills > 0 or limit_hits > 0:
             return True
         return stall_s >= self.threshold_s(duration_s)
 
@@ -176,7 +178,6 @@ class FeedbackPolicy:
         stall_s: float,
         duration_s: float,
         peak_memory_mb: float,
-        froze: bool = False,
         oom_kills: int = 0,
         observable: bool = True,
         stall_source: str = "psi",
@@ -184,7 +185,7 @@ class FeedbackPolicy:
     ) -> str | None:
         if not observable:
             return None
-        if not self.triggered(stall_s, duration_s, froze, oom_kills, limit_hits):
+        if not self.triggered(stall_s, duration_s, oom_kills, limit_hits):
             return None
 
         occurrence = self._counts.get(command, 0) + 1
@@ -194,7 +195,6 @@ class FeedbackPolicy:
             stall_s=stall_s,
             duration_s=duration_s,
             peak_memory_mb=peak_memory_mb,
-            froze=froze,
             oom_kills=oom_kills,
             occurrence=occurrence,
             stall_source=stall_source,
@@ -207,7 +207,6 @@ def render_feedback(
     stall_s: float,
     duration_s: float,
     peak_memory_mb: float,
-    froze: bool = False,
     oom_kills: int = 0,
     occurrence: int = 1,
     stall_source: str = "psi",
@@ -234,8 +233,6 @@ def render_feedback(
         parts.append(f"It stalled {stall_s:.2f}s ({share:.0f}% of its {duration_s:.1f}s runtime) waiting on memory.")
     if limit_hits:
         parts.append("It reached its hard memory cap, so further allocations were refused; errors after that point are the cap.")
-    if froze:
-        parts.append("It was frozen and resumed rather than killed, so no work was lost.")
     if oom_kills:
         parts.append(f"{oom_kills} process(es) in it were killed by the out-of-memory killer.")
 

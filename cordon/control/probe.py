@@ -173,7 +173,7 @@ def probe_cgroup2(root: Path = CGROUP2_ROOT) -> Capability:
 
 def probe_cgroup2_writable(root: Path = CGROUP2_ROOT) -> Capability:
     log = get_logger("probe")
-    candidate = Path(root) / "cordon_probe"
+    candidate = Path(root) / f"cordon_probe_{os.getpid()}"  # per pid: concurrent probes must not collide
     try:
         candidate.mkdir(exist_ok=True)
     except OSError as exc:

@@ -240,6 +240,13 @@ def test_control_run_passes_the_exit_code_through():
     assert main(["control", "run", "--", sys.executable, "-c", "raise SystemExit(4)"]) == 4
 
 
+def test_control_run_maps_a_signal_death_to_128_plus_n(monkeypatch):
+    from types import SimpleNamespace
+
+    monkeypatch.setattr("cordon.control.guard.run_guarded", lambda *_a, **_k: SimpleNamespace(returncode=-9))
+    assert main(["control", "run", "--", "true"]) == 137
+
+
 def test_control_run_needs_a_command():
     assert main(["control", "run"]) == 2
 

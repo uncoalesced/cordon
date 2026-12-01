@@ -46,9 +46,6 @@ class PhaseResult:
     def elapsed_for(self, tier: str) -> list[float]:
         return sorted(w.elapsed_s for w in self.workers if w.tier == tier and w.returncode == 0)
 
-    def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
-
 
 @dataclass
 class ContentionResult:
@@ -85,8 +82,18 @@ def _spawn(work: int, backend: Any = None, handle: Any = None) -> subprocess.Pop
             kwargs["preexec_fn"] = functools.partial(attach_in_child, backend, handle, None)
     proc = subprocess.Popen(argv, **kwargs)
     if handle is not None:
-        backend.bind_pid(handle, proc.pid)
+        try:
+            backend.bind_pid(handle, proc.pid)
+        except BaseException:
+            _reap(proc)
+            raise
     return proc
+
+
+def _reap(proc: subprocess.Popen) -> None:
+    if proc.poll() is None:
+        proc.kill()
+    proc.wait()
 
 
 def _collect(proc: subprocess.Popen, tier: str, cgroup_name: str, fallback_s: float) -> WorkerResult:
@@ -120,6 +127,7 @@ def run_phase(
     handles: list[Any] = []
     launched: list[tuple[subprocess.Popen, str, str]] = []
     started = time.perf_counter()
+    collected = False
 
     try:
         for index, tier in enumerate(tiers):
@@ -140,7 +148,12 @@ def run_phase(
 
         fallback = time.perf_counter() - started
         phase.workers = [_collect(proc, tier, name, fallback) for proc, tier, name in launched]
+        collected = True
     finally:
+        if not collected:
+            # A spawn or bind raised (or we were interrupted): never leave workers spinning.
+            for proc, _, _ in launched:
+                _reap(proc)
         for handle in handles:
             try:
                 backend.destroy(handle)

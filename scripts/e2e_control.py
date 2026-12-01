@@ -7,9 +7,9 @@ chosen actually saw it. Exit 0 on pass, 1 with a reason on failure, 2 on harness
     python scripts/e2e_control.py                        # expect the default backends for this OS
     python scripts/e2e_control.py --expect cgroup2       # e.g. ubuntu under sudo
     python scripts/e2e_control.py --expect cgroup2,systemd-run,advisory   # ubuntu as a user
-    python scripts/e2e_control.py --expect null          # Windows
+    python scripts/e2e_control.py --expect jobobject     # Windows
 
-Defaults: linux -> cgroup2,systemd-run,advisory; darwin -> advisory; windows -> null.
+Defaults: linux -> cgroup2,systemd-run,advisory; darwin -> advisory; windows -> jobobject.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ import shutil
 import subprocess
 import sys
 
-DEFAULT_EXPECT = {"linux": "cgroup2,systemd-run,advisory", "darwin": "advisory", "win32": "null"}
+DEFAULT_EXPECT = {"linux": "cgroup2,systemd-run,advisory", "darwin": "advisory", "win32": "jobobject"}
 
 # Touch every page (bytes * n writes them all) so the memory is resident, then hold it.
 CHILD = "import time; b = b'\\x01' * ({mb} << 20); time.sleep({hold})"
@@ -64,9 +64,9 @@ def check(result: dict, expected: set[str]) -> list[str]:
         problems.append(
             f"stall {stall}s crossed the threshold but no feedback was emitted (source={stats.get('stall_source')!r})"
         )
-    if not owed and result.get("feedback") and not stats.get("oom_kills") and not stats.get("froze"):
+    if not owed and result.get("feedback") and not stats.get("oom_kills"):
         problems.append(f"feedback emitted for a {stall}s stall below the threshold")
-    expected_source = "watchdog" if backend == "advisory" else "psi"
+    expected_source = {"advisory": "watchdog", "jobobject": "job"}.get(backend, "psi")
     if stats.get("stall_source") != expected_source:
         problems.append(f"stall_source={stats.get('stall_source')!r}, expected {expected_source!r}")
     return problems

@@ -28,10 +28,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from cordon.control.cgroup import CgroupHandle, CgroupStats, NullBackend
-from cordon.control.intent import Intent
+from cordon.control.intent import _BYTES_PER_MB, Intent
 from cordon.wrapper.logging_setup import get_logger, log_failure
-
-_BYTES_PER_MB = 1024.0 * 1024.0
 
 CREATE_SUSPENDED = 0x00000004
 
@@ -129,6 +127,8 @@ class Win32Jobs:
         k.AssignProcessToJobObject.restype = wintypes.BOOL
         k.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
         k.OpenProcess.restype = wintypes.HANDLE
+        k.TerminateJobObject.argtypes = [wintypes.HANDLE, wintypes.UINT]
+        k.TerminateJobObject.restype = wintypes.BOOL
         k.CloseHandle.argtypes = [wintypes.HANDLE]
         k.CloseHandle.restype = wintypes.BOOL
         self.ntdll.NtResumeProcess.argtypes = [wintypes.HANDLE]
@@ -159,11 +159,16 @@ class Win32Jobs:
             assigned = self.kernel32.AssignProcessToJobObject(job, proc)
             error = None if assigned else ctypes.get_last_error()
             # Resume whatever happened: a command that could not join still has to run.
-            self.ntdll.NtResumeProcess(proc)
+            status = self.ntdll.NtResumeProcess(proc)
+            if status:  # NTSTATUS: non-zero leaves the command suspended forever
+                get_logger("cgroup.jobobject").warning("NtResumeProcess failed | pid=%s status=0x%08x", pid, status & 0xFFFFFFFF)
             if error is not None:
                 raise ctypes.WinError(error, "AssignProcessToJobObject")  # type: ignore[attr-defined]
         finally:
             self.kernel32.CloseHandle(proc)
+
+    def terminate(self, job: int, exit_code: int = 1) -> None:
+        self._check(self.kernel32.TerminateJobObject(job, exit_code), "TerminateJobObject")
 
     def close(self, handle: int) -> None:
         self.kernel32.CloseHandle(handle)
@@ -268,6 +273,12 @@ class WindowsJobBackend(NullBackend):
         job = self._jobs.get(handle.name)
         return bool(job and job.attached)
 
+    def kill_tree(self, handle: CgroupHandle) -> None:
+        """Every process in the job, including grandchildren whose parent already exited."""
+        job = self._jobs.get(handle.name)
+        if job is not None and job.attached:
+            self._api().terminate(job.handle)
+
     def _usage(self, job: _Job) -> tuple[int | None, int]:
         """(current committed bytes or None, peak committed bytes) for the whole job."""
         api = self._api()
@@ -295,7 +306,7 @@ class WindowsJobBackend(NullBackend):
         handle.observed_peak_bytes = job.peak
         # The kernel's peak catches a spike between two polls that the poll itself missed.
         missed = int(job.limit is not None and not job.hard and job.peak > job.limit)
-        hit_hard = job.hard and job.limit is not None and job.peak >= job.limit * 0.98
+        hit_hard = job.hard and job.limit is not None and job.peak >= job.limit
         return CgroupStats(
             peak_memory_mb=round(job.peak / _BYTES_PER_MB, 3),
             memory_stall_s=round(job.over_s, 4),

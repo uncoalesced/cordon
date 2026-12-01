@@ -74,6 +74,26 @@ def test_a_backend_that_fails_setup_still_runs_the_worker():
     assert phase.workers[0].cgroup_name == ""
 
 
+def test_a_bind_failure_kills_every_worker_already_started():
+    import psutil
+
+    class BindFailsSecond(NullBackend):
+        def __init__(self) -> None:
+            super().__init__()
+            self.pids: list[int] = []
+
+        def bind_pid(self, handle, pid: int) -> None:
+            self.pids.append(pid)
+            if len(self.pids) == 2:
+                raise RuntimeError("scope lookup blew up")
+
+    backend = BindFailsSecond()
+    with pytest.raises(RuntimeError):
+        run_phase(["high", "low", "low"], 10**12, backend, guarded=True)  # would spin for hours
+    assert len(backend.pids) == 2
+    assert not [pid for pid in backend.pids if psutil.pid_exists(pid) and psutil.Process(pid).status() != "zombie"]
+
+
 def test_elapsed_lookup_filters_by_tier_and_success():
     phase = PhaseResult(
         phase="baseline",

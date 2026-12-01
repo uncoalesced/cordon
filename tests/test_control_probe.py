@@ -167,7 +167,7 @@ def test_a_4_14_kernel_is_correctly_called_too_old(tmp_path: Path):
 def test_writability_is_probed_by_actually_creating_a_child(cgroup_root: Path):
     result = probe_cgroup2_writable(cgroup_root)
     assert result.available is True
-    assert not (cgroup_root / "cordon_probe").exists()
+    assert not list(cgroup_root.glob("cordon_probe*"))
 
 
 def test_unwritable_root_is_reported(tmp_path: Path):
