@@ -129,15 +129,6 @@ def test_missing_stat_files_degrade_to_zero_not_an_exception(backend: Cgroup2Bac
     assert stats.memory_stall_s == 0.0
 
 
-def test_freeze_and_thaw_flip_the_control_file(backend: Cgroup2Backend):
-    handle = backend.create("tool_1_2")
-    assert backend.freeze(handle) is True
-    assert (handle.path / "cgroup.freeze").read_text(encoding="utf-8") == "1"
-    assert handle.froze is True
-    assert backend.thaw(handle) is True
-    assert (handle.path / "cgroup.freeze").read_text(encoding="utf-8") == "0"
-
-
 def test_destroy_removes_an_empty_cgroup(backend: Cgroup2Backend):
     handle = backend.create("tool_1_2")
     assert backend.destroy(handle) is True
@@ -159,7 +150,6 @@ def test_null_backend_records_instead_of_enforcing():
     assert handle.path is None
     assert handle.applied["cpu.weight"] == "100"
     assert backend.read_stats(handle).observable is False
-    assert backend.freeze(handle) is False
     assert backend.destroy(handle) is True
 
 

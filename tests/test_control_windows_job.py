@@ -5,10 +5,12 @@ from __future__ import annotations
 import ctypes
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from cordon import host
+from cordon.control import windows_job
 from cordon.control.cgroup import select_backend
 from cordon.control.guard import run_guarded
 from cordon.control.intent import Intent, render_feedback
@@ -36,6 +38,7 @@ class FakeWin32:
         self.set_calls: list[tuple[int, int, ctypes.Structure]] = []
         self.assigned: list[tuple[int, int]] = []
         self.closed: list[int] = []
+        self.terminated: list[int] = []
         self.next_job = 100
 
     def create_job(self) -> int:
@@ -54,6 +57,9 @@ class FakeWin32:
 
     def assign_and_resume(self, job, pid):
         self.assigned.append((job, pid))
+
+    def terminate(self, job):
+        self.terminated.append(job)
 
     def close(self, handle):
         self.closed.append(handle)
@@ -118,6 +124,21 @@ def test_hard_mode_caps_job_memory_and_reports_the_hit():
     assert backend.read_stats(handle).max_events == 1
 
 
+def test_hard_mode_near_but_under_the_cap_is_not_a_hit():
+    _, backend, handle = _setup(hard=True, readings=[(190 * MB, int(200 * MB * 0.99))])
+    assert backend.read_stats(handle).max_events == 0
+
+
+def test_failed_resume_is_logged(monkeypatch):
+    warnings: list[tuple] = []
+    monkeypatch.setattr(windows_job, "get_logger", lambda _name: SimpleNamespace(warning=lambda *a: warnings.append(a)))
+    api = object.__new__(windows_job.Win32Jobs)
+    api.kernel32 = SimpleNamespace(OpenProcess=lambda *a: 7, AssignProcessToJobObject=lambda *a: True, CloseHandle=lambda h: True)
+    api.ntdll = SimpleNamespace(NtResumeProcess=lambda h: -1073741816)  # STATUS_INVALID_HANDLE
+    api.assign_and_resume(101, 4242)
+    assert warnings and "0xc0000008" in warnings[0][0] % warnings[0][1:]
+
+
 def test_command_starts_suspended_then_joins_and_resumes():
     fake, backend, handle = _setup(hard=False, readings=[(0, 0)])
     assert backend.creationflags(handle) == CREATE_SUSPENDED
@@ -126,6 +147,15 @@ def test_command_starts_suspended_then_joins_and_resumes():
     assert fake.assigned == [(101, 4242)] and backend.confirm_membership(handle)
     backend.destroy(handle)
     assert fake.closed == [101] and backend.read_stats(handle).observable is False
+
+
+def test_kill_tree_terminates_the_job_only_once_joined():
+    fake, backend, handle = _setup(hard=False, readings=[(0, 0)])
+    backend.kill_tree(handle)
+    assert fake.terminated == []
+    backend.bind_pid(handle, 4242)
+    backend.kill_tree(handle)
+    assert fake.terminated == [101]
 
 
 def test_usable_needs_windows_or_an_injected_api():

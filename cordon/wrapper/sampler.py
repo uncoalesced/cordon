@@ -309,7 +309,7 @@ class TreeSampler:
         import psutil
 
         known = self._procs.get(proc.pid)
-        if known is not None and known.pid == proc.pid:
+        if known is not None and known == proc:  # psutil compares pid + create_time: catches pid reuse
             return known
         try:
             proc.cpu_percent(None)
@@ -457,6 +457,7 @@ class TreeSampler:
         )
 
         started = time.monotonic()
+        base = started  # tick schedule origin; rebased after a stall, unlike `started`
         written = 0
         tick = 0
 
@@ -488,9 +489,12 @@ class TreeSampler:
                     )
 
                 tick += 1
-                deadline = started + tick * self.interval
+                deadline = base + tick * self.interval
                 remaining = deadline - time.monotonic()
-                if remaining > 0:
+                if remaining < -self.interval:
+                    # A long stall (laptop sleep) must not trigger a burst of catch-up ticks.
+                    base = time.monotonic() - tick * self.interval
+                elif remaining > 0:
                     time.sleep(remaining)
         except KeyboardInterrupt:
             self.log.info("sampler stopping: interrupted")

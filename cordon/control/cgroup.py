@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from cordon import host
-from cordon.control.intent import Intent
+from cordon.control.intent import _BYTES_PER_MB, Intent
 from cordon.control.probe import (
     CGROUP2_ROOT,
     PROC_SELF_CGROUP,
@@ -29,8 +29,6 @@ PROC_ROOT = Path("/proc")
 
 SKIPPED = "skipped: controller not delegated"
 
-_BYTES_PER_MB = 1024.0 * 1024.0
-
 
 @dataclass
 class CgroupHandle:
@@ -38,15 +36,9 @@ class CgroupHandle:
     backend: str
     path: Path | None = None
     observed_peak_bytes: int = 0
-    froze: bool = False
     applied: dict[str, str] = field(default_factory=dict)
     pid: int = 0
     unit: str = ""
-
-    def to_dict(self) -> dict[str, Any]:
-        payload = asdict(self)
-        payload["path"] = str(self.path) if self.path else ""
-        return payload
 
 
 @dataclass
@@ -57,7 +49,6 @@ class CgroupStats:
     high_events: int = 0
     max_events: int = 0
     oom_kills: int = 0
-    froze: bool = False
     observable: bool = False
     # "psi" for kernel pressure stall time, "watchdog" for advisory over-limit seconds, "" when
     # nothing was measured. Analysis must never sum the two as if they were the same quantity.
@@ -95,9 +86,6 @@ class NullBackend:
     def __init__(self) -> None:
         self.log = get_logger("cgroup.null")
 
-    def available(self) -> bool:
-        return True
-
     def create(self, name: str) -> CgroupHandle:
         self.log.info("no cgroup backend; recording intent only | name=%s", name)
         return CgroupHandle(name=name, backend=self.name)
@@ -122,13 +110,7 @@ class NullBackend:
         return False
 
     def read_stats(self, handle: CgroupHandle) -> CgroupStats:
-        return CgroupStats(froze=handle.froze, observable=False)
-
-    def freeze(self, handle: CgroupHandle) -> bool:
-        return False
-
-    def thaw(self, handle: CgroupHandle) -> bool:
-        return False
+        return CgroupStats(observable=False)
 
     def destroy(self, handle: CgroupHandle) -> bool:
         return True
@@ -306,29 +288,14 @@ class Cgroup2Backend(NullBackend):
             high_events=events.get("high", 0),
             max_events=events.get("max", 0),
             oom_kills=events.get("oom_kill", 0),
-            froze=handle.froze,
             observable=True,
             stall_source="psi",
         )
-
-    def freeze(self, handle: CgroupHandle) -> bool:
-        if handle.path is None or not self._write(handle.path / "cgroup.freeze", "1"):
-            return False
-        handle.froze = True
-        self.log.info("cgroup frozen | path=%s", handle.path)
-        return True
-
-    def thaw(self, handle: CgroupHandle) -> bool:
-        if handle.path is None:
-            return False
-        return self._write(handle.path / "cgroup.freeze", "0")
 
     def destroy(self, handle: CgroupHandle) -> bool:
         if handle.path is None:
             return True
         path = handle.path
-        if handle.froze:
-            self.thaw(handle)
         if self._read(path / "cgroup.procs"):
             self.log.warning("cgroup still populated at teardown, killing | path=%s", path)
             self._write(path / "cgroup.kill", "1")

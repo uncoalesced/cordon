@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -126,7 +128,7 @@ def sampler_running(run_dir: Path) -> bool:
     if recorded is None or not identity_matches(*recorded):
         return False
     try:
-        return "sample" in " ".join(psutil.Process(recorded[0]).cmdline())
+        return "sample" in psutil.Process(recorded[0]).cmdline()
     except psutil.AccessDenied:
         # Cannot see argv; a matching create_time is still strong evidence (old files have none).
         return recorded[1] is not None
@@ -190,10 +192,17 @@ def spawn_sampler(run_dir: Path, agent_pid: int, interval: float) -> int | None:
     return proc.pid
 
 
+_SAFE_SESSION_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
+
+
 def session_id_of(payload: dict[str, Any]) -> str:
     # Cursor's tool hooks key session identity as "conversation_id" instead of "session_id"
     # (its own sessionStart/sessionEnd events use "session_id", so both are checked here).
-    return str(payload.get("session_id") or payload.get("conversation_id") or _UNKNOWN_SESSION)
+    raw = str(payload.get("session_id") or payload.get("conversation_id") or _UNKNOWN_SESSION)
+    # The id names a directory under run_root, so anything that could escape it gets hashed.
+    if _SAFE_SESSION_ID.fullmatch(raw) and raw not in (".", ".."):
+        return raw
+    return "sid-" + hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
 
 
 def event_kind(payload: dict[str, Any]) -> str | None:

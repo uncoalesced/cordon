@@ -306,7 +306,8 @@ def cmd_control_run(args: argparse.Namespace) -> int:
 
     if args.json:
         print(json.dumps(result.to_dict(), indent=2, sort_keys=True, default=repr))
-    return result.returncode
+    rc = result.returncode
+    return 128 - rc if rc < 0 else rc  # killed by signal N: report 128+N like a shell, not -N
 
 
 def cmd_control_contend(args: argparse.Namespace) -> int:

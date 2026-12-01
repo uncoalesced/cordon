@@ -15,11 +15,9 @@ from typing import Any
 
 from cordon import host
 from cordon.control.cgroup import CgroupStats, attach_in_child, call_cgroup_name, select_backend
-from cordon.control.intent import FeedbackPolicy, resolve_intent
+from cordon.control.intent import ENV_HINT, FeedbackPolicy, resolve_intent
 from cordon.wrapper.logging_setup import get_logger, log_failure
 from cordon.wrapper.schema import DEFAULT_INTERVAL_S, append_jsonl
-
-CONTROL_FILENAME = "control.jsonl"
 
 
 @dataclass
@@ -61,7 +59,7 @@ def run_guarded(
 
     intent = resolve_intent(hint, env=env)
     if hint:
-        env.setdefault("AGENT_RESOURCE_HINT", hint)
+        env[ENV_HINT] = hint  # an explicit hint wins over one inherited from the parent
 
     name = call_cgroup_name()
     start = time.time()
@@ -92,6 +90,8 @@ def run_guarded(
     stderr_file = tempfile.TemporaryFile(mode="w+b") if stderr_passthrough else None
     report_r = report_w = None
 
+    # Everything from here on releases the handle, the report pipe and the stderr temp file
+    # whatever escapes, not only a failed start.
     try:
         popen_kwargs: dict[str, Any] = {
             "cwd": str(cwd) if cwd else None,
@@ -110,102 +110,102 @@ def run_guarded(
 
         try:
             proc = subprocess.Popen(exec_argv, **popen_kwargs)
+        except OSError as exc:
+            error = f"{type(exc).__name__}: {exc}"
+            log_failure(log, "guarded command failed to start", argv=argv, cgroup=name)
+            end = time.time()
+            return GuardResult(
+                argv=argv,
+                returncode=127,
+                start_ts=start,
+                end_ts=end,
+                duration_s=round(end - start, 4),
+                cgroup_name=name,
+                backend=getattr(backend, "name", "unknown"),
+                attached=False,
+                intent=intent.to_dict(),
+                stats=stats.to_dict(),
+                error=error,
+            )
         finally:
             if report_w is not None:
                 os.close(report_w)
+                report_w = None
         if report_r is not None:
-            attach_error = _read_attach_report(report_r, log, name)
-    except OSError as exc:
-        if report_r is not None:
-            os.close(report_r)
-        error = f"{type(exc).__name__}: {exc}"
-        log_failure(log, "guarded command failed to start", argv=argv, cgroup=name)
+            fd, report_r = report_r, None
+            attach_error = _read_attach_report(fd, log, name)
+
         if handle is not None:
-            backend.destroy(handle)
-        if stderr_file is not None:
-            stderr_file.close()
+            try:
+                bind = getattr(backend, "bind_pid", None)
+                if bind:
+                    bind(handle, proc.pid)
+            except Exception:
+                log_failure(log, "backend could not bind the child pid", cgroup=name, pid=proc.pid)
+
+        deadline = None if timeout is None else time.monotonic() + timeout
+        try:
+            while proc.poll() is None:
+                if handle is not None:
+                    if not attached and not attach_error:
+                        attached = _confirm(backend, handle, log)
+                    stats = _snapshot(backend, handle, stats, log)
+                if deadline is not None and time.monotonic() >= deadline:
+                    log.warning("guarded command exceeded timeout, killing | argv=%s timeout=%s", argv, timeout)
+                    error = "timeout"
+                    _kill_tree(proc, backend, handle, log)
+                    break
+                time.sleep(interval)
+            returncode = proc.wait()
+        except KeyboardInterrupt:
+            _kill_tree(proc, backend, handle, log)
+            returncode = proc.wait()
+            error = "interrupted"
+
+        if handle is not None:
+            if not attached and not attach_error:
+                attached = _confirm(backend, handle, log)
+            stats = _snapshot(backend, handle, stats, log)
+        stats.attach_error = attach_error
+
         end = time.time()
-        return GuardResult(
-            argv=argv,
-            returncode=127,
-            start_ts=start,
-            end_ts=end,
-            duration_s=round(end - start, 4),
-            cgroup_name=name,
-            backend=getattr(backend, "name", "unknown"),
-            attached=False,
-            intent=intent.to_dict(),
-            stats=stats.to_dict(),
-            error=error,
-        )
+        duration = round(end - start, 4)
 
-    if handle is not None:
+        feedback = ""
         try:
-            bind = getattr(backend, "bind_pid", None)
-            if bind:
-                bind(handle, proc.pid)
-        except Exception:
-            log_failure(log, "backend could not bind the child pid", cgroup=name, pid=proc.pid)
-
-    deadline = None if timeout is None else time.monotonic() + timeout
-    try:
-        while proc.poll() is None:
-            if handle is not None:
-                if not attached and not attach_error:
-                    attached = _confirm(backend, handle, log)
-                stats = _snapshot(backend, handle, stats, log)
-            if deadline is not None and time.monotonic() >= deadline:
-                log.warning("guarded command exceeded timeout, killing | argv=%s timeout=%s", argv, timeout)
-                error = "timeout"
-                proc.kill()
-                break
-            time.sleep(interval)
-        returncode = proc.wait()
-    except KeyboardInterrupt:
-        proc.kill()
-        returncode = proc.wait()
-        error = "interrupted"
-
-    if handle is not None:
-        if not attached and not attach_error:
-            attached = _confirm(backend, handle, log)
-        stats = _snapshot(backend, handle, stats, log)
-    stats.attach_error = attach_error
-
-    end = time.time()
-    duration = round(end - start, 4)
-
-    feedback = ""
-    try:
-        feedback = (
-            policy.evaluate(
-                command=" ".join(argv),
-                intent=intent,
-                stall_s=stats.memory_stall_s,
-                duration_s=duration,
-                peak_memory_mb=stats.peak_memory_mb,
-                froze=stats.froze,
-                oom_kills=stats.oom_kills,
-                observable=stats.observable and attached,
-                stall_source=stats.stall_source or "psi",
-                # Only the Windows hard cap reports these; Cordon never sets memory.max on Linux.
-                limit_hits=stats.max_events if stats.stall_source == "job" else 0,
+            feedback = (
+                policy.evaluate(
+                    command=" ".join(argv),
+                    intent=intent,
+                    stall_s=stats.memory_stall_s,
+                    duration_s=duration,
+                    peak_memory_mb=stats.peak_memory_mb,
+                    oom_kills=stats.oom_kills,
+                    observable=stats.observable and attached,
+                    stall_source=stats.stall_source or "psi",
+                    # Only the Windows hard cap reports these; Cordon never sets memory.max on Linux.
+                    limit_hits=stats.max_events if stats.stall_source == "job" else 0,
+                )
+                or ""
             )
-            or ""
-        )
-    except Exception:
-        log_failure(log, "feedback evaluation failed, suppressing message", cgroup=name, argv=argv)
-
-    if stderr_file is not None:
-        _emit_stderr(stderr_file, feedback, log)
-    elif feedback:
-        _write_stderr(feedback + "\n", log)
-
-    if handle is not None:
-        try:
-            backend.destroy(handle)
         except Exception:
-            log_failure(log, "cgroup teardown failed", cgroup=name)
+            log_failure(log, "feedback evaluation failed, suppressing message", cgroup=name, argv=argv)
+
+        if stderr_file is not None:
+            _emit_stderr(stderr_file, feedback, log)
+        elif feedback:
+            _write_stderr(feedback + "\n", log)
+    finally:
+        for fd in (report_r, report_w):
+            if fd is not None:
+                os.close(fd)
+        if stderr_file is not None:
+            stderr_file.close()  # idempotent: _emit_stderr has usually closed it already
+        if handle is not None:
+            try:
+                backend.destroy(handle)
+            except Exception:
+                log_failure(log, "cgroup teardown failed", cgroup=name)
 
     result = GuardResult(
         argv=argv,
@@ -235,6 +235,29 @@ def run_guarded(
         bool(feedback),
     )
     return result
+
+
+def _kill_tree(proc: subprocess.Popen, backend: Any, handle: Any, log: Any) -> None:
+    """Kill the command and everything it started, not just the direct child."""
+    kill = getattr(backend, "kill_tree", None) if handle is not None else None
+    if kill is not None:
+        try:
+            kill(handle)  # Windows job: TerminateJobObject also reaches orphaned grandchildren
+        except Exception:
+            log_failure(log, "backend tree kill failed, falling back to psutil", cgroup=getattr(handle, "name", ""))
+    try:
+        import psutil
+
+        # The child shares the agent's session and group (no killpg), so walk the tree instead.
+        descendants = psutil.Process(proc.pid).children(recursive=True)
+    except Exception:
+        descendants = []
+    for child in descendants:
+        try:
+            child.kill()
+        except Exception:
+            pass
+    proc.kill()
 
 
 def _read_attach_report(fd: int, log: Any, name: str) -> str:
