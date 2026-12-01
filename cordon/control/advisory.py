@@ -11,7 +11,7 @@ from pathlib import Path
 
 from cordon import host
 from cordon.control.cgroup import CgroupHandle, CgroupStats, NullBackend
-from cordon.control.intent import Intent
+from cordon.control.intent import _BYTES_PER_MB, Intent
 from cordon.control.probe import TASKPOLICY
 from cordon.wrapper.logging_setup import get_logger
 
@@ -23,7 +23,6 @@ from cordon.wrapper.logging_setup import get_logger
 
 NICE_MAX = 19
 BACKGROUND_WEIGHT = 25  # cpu:low and below run under taskpolicy -b on macOS
-_BYTES_PER_MB = 1024.0 * 1024.0
 
 MemoryReader = Callable[[int], "int | None"]
 
