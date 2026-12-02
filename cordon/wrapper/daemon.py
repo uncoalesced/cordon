@@ -24,6 +24,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
+from cordon.redact import redact
+
 if TYPE_CHECKING:
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -218,8 +220,8 @@ class Daemon:
             agent = psutil.Process(agent_pid)
             parent = agent.parent()
             origin = {
-                "agent_cmd": " ".join(agent.cmdline())[:500],
-                "parent_cmd": " ".join(parent.cmdline())[:500] if parent else "",
+                "agent_cmd": redact(" ".join(agent.cmdline()))[:500],
+                "parent_cmd": redact(" ".join(parent.cmdline()))[:500] if parent else "",
             }
             path.write_text(json.dumps(origin, indent=1), encoding="utf-8")
         except Exception:
