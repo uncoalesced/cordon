@@ -22,6 +22,15 @@ def clean_logging():
     logging_setup.reset_for_tests()
 
 
+@pytest.fixture(autouse=True)
+def python_hook_command(monkeypatch):
+    # Hook commands stay the Python ones whether or not this venv has cordon-hook built;
+    # tests/test_rust_hook.py covers the native command explicitly.
+    from cordon.wrapper import cli
+
+    monkeypatch.setattr(cli, "_rust_hook", lambda os_name=None: None)
+
+
 @pytest.fixture
 def run_dir(tmp_path: Path) -> Path:
     target = tmp_path / "run"
