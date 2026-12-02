@@ -165,9 +165,9 @@ cordon install-hooks --scope user --write            # every repo (~/.claude/set
 cordon install-hooks --target path/to/repo --agent codex --write
 ```
 
-This writes `.codex/hooks.json` and sets `codex_hooks = true` in `.codex/config.toml`. Current
-Codex has hooks on by default and keeps `codex_hooks` as an old alias for `[features] hooks`;
-older versions need the flag. Run `/hooks` inside Codex once to trust it, and check that it fires
+This writes `.codex/hooks.json` and sets `hooks = true` under `[features]` in
+`.codex/config.toml`, replacing the old `codex_hooks` alias if it's there. Current Codex has hooks
+on by default; versions that predate the `hooks` key only read `codex_hooks`. Run `/hooks` inside Codex once to trust it, and check that it fires
 on your version before trusting the numbers.
 
 **Hermes Agent**

@@ -435,7 +435,7 @@ def build_parser() -> argparse.ArgumentParser:
     analyze.add_argument("--out", default=None)
     analyze.add_argument("--burst-threshold", type=float, default=BURST_THRESHOLD_MB)
     analyze.add_argument("--json", action="store_true")
-    analyze.add_argument("--title", default="Stage 1 — Characterization Findings")
+    analyze.add_argument("--title", default="Stage 1: characterization findings")
     analyze.set_defaults(func=cmd_analyze)
 
     install = subparsers.add_parser("install-hooks", help="print or write agent hook settings")
