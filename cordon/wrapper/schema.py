@@ -171,7 +171,8 @@ class ToolCallRecord:
 
 
 _CORDON_CMD = re.compile(
-    r"(?:features|cordon)\.wrapper\.cli|cordon(?:-cli)?(?:\.exe)?['\"]?\s+(?:hook|sample|finalize|serve)\b", re.IGNORECASE
+    r"(?:features|cordon)\.wrapper\.cli|cordon-hook\b|cordon(?:-cli)?(?:\.exe)?['\"]?\s+(?:hook|sample|finalize|serve)\b",
+    re.IGNORECASE,
 )
 
 

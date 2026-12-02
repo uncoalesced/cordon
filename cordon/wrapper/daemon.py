@@ -41,6 +41,10 @@ LOG_FILENAME = "daemon.log"
 ORIGIN_FILENAME = "origin.json"
 HOOK_PATH = "/hook"
 HEALTH_PATH = "/health"
+# Sent by Cordon's own clients (rust/cordon-hook, _request). Claude Code's http hooks send none,
+# so only a present-but-different version is refused: an old cordon-hook against a newer daemon.
+PROTOCOL_HEADER = "X-Cordon-Protocol"
+PROTOCOL_VERSION = "1"
 MAX_BODY = 4 << 20
 # Exit once no recorded agent is alive for this long; the next SessionStart starts a fresh one.
 DEFAULT_IDLE_EXIT_S = 3600.0
@@ -70,7 +74,10 @@ def hook_url(port_: int | None = None, run_root: Path | str | None = None) -> st
 def _request(port_: int | None, method: str, target: str, body: bytes = b"", timeout: float = 2.0) -> tuple[int, bytes]:
     """One HTTP/1.0 exchange with the daemon. Raises OSError/ValueError on any failure."""
     port_ = port() if port_ is None else port_
-    head = f"{method} {target} HTTP/1.0\r\nHost: 127.0.0.1:{port_}\r\nContent-Length: {len(body)}\r\n"
+    head = (
+        f"{method} {target} HTTP/1.0\r\nHost: 127.0.0.1:{port_}\r\nContent-Length: {len(body)}\r\n"
+        f"{PROTOCOL_HEADER}: {PROTOCOL_VERSION}\r\n"
+    )
     if body:
         head += "Content-Type: application/json\r\n"
     with socket.create_connection(("127.0.0.1", port_), timeout=timeout) as conn:
@@ -313,6 +320,12 @@ def _handler(daemon: Daemon) -> type[BaseHTTPRequestHandler]:
             url = urlsplit(self.path)
             if self._from_browser() or url.path != HOOK_PATH:
                 self._reply(404)
+                return
+            protocol = self.headers.get(PROTOCOL_HEADER)
+            if protocol is not None and protocol.strip() != PROTOCOL_VERSION:
+                # 426: the client falls back to the Python hook, so the event is still recorded.
+                daemon.log.warning("refused hook client protocol %r, daemon speaks %s", protocol, PROTOCOL_VERSION)
+                self._reply(426, {"protocol": PROTOCOL_VERSION})
                 return
             if not self.headers.get("Content-Type", "").startswith("application/json"):
                 self._reply(415)

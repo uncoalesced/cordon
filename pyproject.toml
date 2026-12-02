@@ -49,8 +49,14 @@ path = "cordon/__init__.py"
 [tool.hatch.build.targets.wheel]
 packages = ["cordon"]
 
+# hatch_build.py: compiles rust/cordon-hook into the wheel's scripts (platform wheel).
+[tool.hatch.build.targets.wheel.hooks.custom]
+
 [tool.hatch.build.targets.sdist]
-include = ["cordon", "tests", "scripts", "README.md", "CHANGELOG.md", "LICENSE"]
+include = [
+    "cordon", "tests", "scripts", "README.md", "CHANGELOG.md", "LICENSE", "hatch_build.py",
+    "rust/Cargo.toml", "rust/Cargo.lock", "rust/.cargo", "rust/cordon-hook/Cargo.toml", "rust/cordon-hook/src",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

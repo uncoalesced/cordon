@@ -21,10 +21,21 @@ from cordon.wrapper.schema import DEFAULT_INTERVAL_S, RUN_LOG_FILENAME
 #   See docs/stage2-host-audit.md.
 
 
+def _rust_hook(os_name: str | None = None) -> Path | None:
+    """rust/cordon-hook, installed beside the cordon script by the platform wheels; None without it."""
+    binary = host.venv_script("cordon-hook", os_name=os_name)
+    return binary if host.is_executable(binary, os_name=os_name) else None
+
+
 def _hook_command(run_root: Path | None = None, os_name: str | None = None, subcommand: str = "hook") -> str:
     """The exact string an agent runs through sh -c / cmd /c for a hook event."""
     script = host.venv_script("cordon", os_name=os_name)
-    if host.is_executable(script, os_name=os_name):
+    rust = _rust_hook(os_name) if subcommand == "hook" else None
+    if rust is not None:
+        # The native hook posts to the daemon; it runs this interpreter only to fall back.
+        q = host.shell_quote
+        command = f"{q(str(rust), os_name=os_name)} --python {q(sys.executable, os_name=os_name)}"
+    elif host.is_executable(script, os_name=os_name):
         command = f"{host.shell_quote(str(script), os_name=os_name)} {subcommand}"
     else:
         if script.exists():

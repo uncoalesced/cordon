@@ -1,0 +1,17 @@
+# Engineered by uncoalesced
+
+[package]
+name = "cordon-hook"
+# Must equal cordon/__init__.py __version__, which stamps the wheel (tests/test_rust_hook.py).
+version = "1.1.0"
+edition = "2021"
+description = "Native `cordon hook`: posts one agent hook event to the Cordon daemon, falls back to Python"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "cordon-hook"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1"
