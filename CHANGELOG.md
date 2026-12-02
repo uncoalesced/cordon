@@ -8,11 +8,11 @@
   300-500 MB of someone else's processes. Claude Code runs now use positive attribution: a call
   owns only its own tool's processes (the Bash tool's snapshot shell, the PowerShell tool's
   launcher, Grep/Glob's `rg`). Other agents keep window attribution, minus hook trees.
-- **Where the rest went:** a new report section groups everything no call was charged with:
+- **Where the rest went:** a new report section lists everything no call was charged with:
   hooks (named by plugin and script, from a `hooks.json` snapshot taken at SessionStart),
   background work a call left running, and the agent's own helpers.
-- **Active time:** tool share is over time the session was in use, not a resumed session's
-  multi-day span. Calls that wait on you (AskUserQuestion, ExitPlanMode) are not tool time.
+- **Active time:** tool share is measured over the time the session was in use, not a resumed
+  session's multi-day span. Calls that wait on you (AskUserQuestion, ExitPlanMode) are not tool time.
 - **Shell categories** read past `cd`, env assignments and PowerShell variables, cover the
   PowerShell tool, and add `wait` for polling loops.
 - **Failed calls paired:** `PostToolUseFailure` is now installed for Claude Code; older runs
@@ -29,7 +29,7 @@
   throttle. `control run --hard` sets a hard cap (allocations past it fail) and tells the agent.
 - `control probe` reports the `job` tier on Windows.
 
-## v1.1.0 — macOS and Linux
+## v1.1.0: macOS and Linux
 
 ### Reports you actually see
 - Every session ends with `runs/<id>/report.md`, written by a detached `cordon finalize` on SessionEnd/Stop.
@@ -53,11 +53,11 @@
 - Hook ~359 ms -> ~200 ms on Windows (no heavy imports on the hot path).
 - Fixes: per-run `cordon.log` never written; UTF-8 BOM on stdin; samplers leaking on pid reuse; idle stop for sessions that never send SessionEnd; report misdescribed its baseline (it is the 10th percentile).
 
-## v1.0.0 — Multi-agent
+## v1.0.0: Multi-agent
 
 ### Multi-agent hook support
 
-- `features/wrapper/agents.py` — per-agent hook config registry. Claude Code, Codex CLI,
+- `features/wrapper/agents.py`: per-agent hook config registry. Claude Code, Codex CLI,
   Hermes Agent, Cursor CLI, and Gemini CLI each shipped their own hook system, and every one of
   them turned out to be a renamed copy of the same idea: matcher + command groups, JSON on
   stdin carrying `tool_name`/`tool_input`/`session_id`/`cwd`, exit code 2 to block. Claude Code,
@@ -66,43 +66,43 @@
   flat instead of matcher-grouped, so it gets its own small render/merge pair; Hermes's
   `~/.hermes/config.yaml` is YAML, global rather than per-repo, and additive-merged rather than
   overwritten so an existing `hooks_auto_accept` or unrelated hook doesn't get clobbered.
-  `ensure_codex_feature_flag` is a deliberately narrow line-based TOML patch — not a real writer
-  — that only understands a single `codex_hooks` key inside `[features]`; anything more exotic
+  `ensure_codex_feature_flag` is a deliberately narrow line-based TOML patch (not a real writer)
+  that only understands a single `codex_hooks` key inside `[features]`; anything more exotic
   in a real `config.toml` (inline tables, arrays of tables) needs a TOML library instead.
-- `features/wrapper/hook.py` — event-name aliasing generalized from a Claude-Code-only set to
+- `features/wrapper/hook.py`: event-name aliasing generalized from a Claude-Code-only set to
   one alias set per canonical marker (start/pre/post/end), covering all five agents' spellings.
-  Field extraction grew three fallbacks the single-agent version didn't need: session identity
+  Field extraction gained three fallbacks the single-agent version didn't need: session identity
   checks `conversation_id` after `session_id` (Cursor's tool hooks use the former, its lifecycle
   hooks the latter); tool-call identity checks `extra.tool_call_id` after `tool_use_id` (Hermes
   nests it); and exit-status extraction now handles a JSON-encoded string result (Cursor's
   `tool_output`), an `extra` dict carrying `status`/`error_type` (Hermes), and an `error` key
   (Gemini's `AfterTool`) in addition to the original `exit_code`/`is_error` shapes.
-- `features/wrapper/sampler.py` — `AGENT_PROCESS_NAMES` extended with `hermes`, `codex`,
+- `features/wrapper/sampler.py`: `AGENT_PROCESS_NAMES` extended with `hermes`, `codex`,
   `cursor-agent`, `gemini`, and `aider` (plus their `.exe` variants), so `resolve_agent_root`
   can find the right process tree to sample under each agent, not just Claude Code's `claude`.
-- `features/wrapper/wrap.py` — new `cordon wrap` command for agents with no
+- `features/wrapper/wrap.py`: new `cordon wrap` command for agents with no
   `PreToolUse`/`PostToolUse`-shaped hook system at all. Aider is the current example: there is
   no moment between "the agent decides to act" and "the action runs" to intercept, so the only
   thing left to measure is the whole invocation. `run_wrap` spawns the given command directly,
-  which means it already has the exact child PID to sample — no process-name heuristic needed,
-  unlike the hook-driven path. Produces the same `SessionStart`/`SessionEnd` marker pair `cordon
+  so it already has the exact child PID to sample and needs no process-name heuristic, unlike
+  the hook-driven path. It produces the same `SessionStart`/`SessionEnd` marker pair `cordon
   reduce` already handles when a hook-based run happens to have zero paired tool calls, so
   nothing downstream needed to change to accept it; `cordon analyze`'s per-tool-call passes
-  correctly find nothing to say about a wrap-only run rather than failing on one.
-- `features/wrapper/cli.py` — `install-hooks` gained `--agent` (defaulting to `claude-code`,
+  find nothing to report on a wrap-only run instead of failing on one.
+- `features/wrapper/cli.py`: `install-hooks` gained `--agent` (defaulting to `claude-code`,
   so the existing single-agent invocation still works unchanged) and dispatches to `agents.py`'s
-  per-shape render/merge functions; Codex additionally gets its `config.toml` feature-flag patch
+  per-shape render/merge functions; Codex also gets its `config.toml` feature-flag patch
   written alongside `hooks.json`. New `wrap` subcommand mirrors `control run`'s argv-after-`--`
   handling.
-- `pyproject.toml` — added `pyyaml` as a runtime dependency, for the Hermes `config.yaml`
+- `pyproject.toml`: added `pyyaml` as a runtime dependency, for the Hermes `config.yaml`
   merge. Round-tripping arbitrary existing YAML by hand (regex-editing it, the way the Codex
   TOML flag is handled) was judged too fragile for a file that might already carry a user's own
-  hooks and settings; a real YAML load/dump is the safer failure mode there. Version bumped to
+  hooks and settings. A real YAML load/dump fails more safely there. Version bumped to
   1.0.0.
-- `tests/test_agents.py`, `tests/test_hook.py`, `tests/test_cli.py`, `tests/test_sampler.py` —
+- `tests/test_agents.py`, `tests/test_hook.py`, `tests/test_cli.py`, `tests/test_sampler.py`:
   coverage for the registry (per-agent settings paths, merge idempotency, the TOML patch's
   edge cases), the cross-agent event/field aliasing, `--agent` end-to-end installs for all five
   agents, and the new process names.
-- `README.md` — restructured `## Use` into a `## Setup` section with one subsection per agent
+- `README.md`: restructured `## Use` into a `## Setup` section with one subsection per agent
   (Claude Code, Codex CLI, Hermes Agent, Cursor CLI, Gemini CLI, Aider), each with its exact
   install command and the trust/consent step it needs beyond that command where one exists.

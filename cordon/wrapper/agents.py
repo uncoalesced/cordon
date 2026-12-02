@@ -176,25 +176,25 @@ def merge_hermes(existing: dict[str, Any], additions: dict[str, Any]) -> dict[st
     return merged
 
 
-CODEX_FEATURE_LINE = "codex_hooks = true"
+CODEX_FEATURE_LINE = "hooks = true"
+# `codex_hooks` is the deprecated alias of `[features] hooks`; an existing one is migrated.
+_CODEX_HOOK_KEYS = {"hooks", "codex_hooks"}
 
 
 def ensure_codex_feature_flag(text: str) -> str:
     # ponytail: line-based patch, not a real TOML writer. Handles the common single-line
-    # `codex_hooks = true|false` case inside a `[features]` table; an inline `features = {...}`
-    # table or an array-of-tables named [[features]] would not be detected. Reach for a TOML
-    # library here if either shows up in a real config.toml.
+    # `hooks|codex_hooks = true|false` case inside a `[features]` table; an inline
+    # `features = {...}` table or an array-of-tables named [[features]] would not be detected.
+    # Reach for a TOML library here if either shows up in a real config.toml.
     lines = text.splitlines()
     for i, line in enumerate(lines):
         if line.strip() != "[features]":
             continue
-        j = i + 1
-        while j < len(lines) and not lines[j].strip().startswith("["):
-            if lines[j].strip().startswith("codex_hooks"):
-                lines[j] = CODEX_FEATURE_LINE
-                return "\n".join(lines) + "\n"
-            j += 1
-        lines.insert(i + 1, CODEX_FEATURE_LINE)
+        end = i + 1
+        while end < len(lines) and not lines[end].strip().startswith("["):
+            end += 1
+        table = [ln for ln in lines[i + 1 : end] if ln.split("=")[0].strip() not in _CODEX_HOOK_KEYS]
+        lines[i + 1 : end] = [CODEX_FEATURE_LINE, *table]
         return "\n".join(lines) + "\n"
 
     prefix = text if not text or text.endswith("\n") else text + "\n"

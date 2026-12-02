@@ -66,7 +66,7 @@ def test_install_hooks_agent_codex_writes_hooks_json_and_feature_flag(tmp_path: 
     settings = json.loads((tmp_path / ".codex" / "hooks.json").read_text(encoding="utf-8"))
     assert set(settings["hooks"]) == {"SessionStart", "PreToolUse", "PostToolUse", "SessionEnd"}
     config = (tmp_path / ".codex" / "config.toml").read_text(encoding="utf-8")
-    assert "codex_hooks = true" in config
+    assert "\nhooks = true" in config
 
 
 def test_install_hooks_agent_codex_preserves_an_existing_feature_table(tmp_path: Path):
@@ -76,7 +76,7 @@ def test_install_hooks_agent_codex_preserves_an_existing_feature_table(tmp_path:
     assert main(["install-hooks", "--target", str(tmp_path), "--agent", "codex", "--write"]) == 0
     config = config_path.read_text(encoding="utf-8")
     assert "other_flag = true" in config
-    assert "codex_hooks = true" in config
+    assert "\nhooks = true" in config
 
 
 def test_install_hooks_agent_gemini_uses_before_after_tool_events(tmp_path: Path):

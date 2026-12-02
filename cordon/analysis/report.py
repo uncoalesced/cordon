@@ -19,15 +19,15 @@ interval for the duration of a session, while `PreToolUse` / `PostToolUse` hooks
 timestamped markers. `cordon reduce` slices the sample stream by tool-call window; the numbers
 below come from those slices plus the uncut session stream.
 
-Definitions used here, stated because they are choices rather than givens:
+These definitions are choices, not givens, so here they are:
 
-- **Baseline memory** — the 10th percentile of all samples in the session. This approximates
+- **Baseline memory**: the 10th percentile of all samples in the session. This approximates
   the framework's resting footprint, the layer AgentCgroup §6 measures at ~185MB.
-- **Memory metric** — where the sampler recorded it, per-run memory figures use unique memory
+- **Memory metric**: where the sampler recorded it, per-run memory figures use unique memory
   (PSS on Linux, USS on macOS, private bytes on Windows), which does not double-count pages
   shared across the tree. Older runs, and per-call peaks, use summed RSS. The per-run table
   says which one each row used.
-- **Added memory / CPU (per call)** — samples cover the whole agent process tree, and the agent
+- **Added memory / CPU (per call)**: samples cover the whole agent process tree, and the agent
   itself is already large and busy while it works, so a call's raw peak mostly measures the
   agent. Runs recorded with per-process data charge each call only for its own processes. Where
   the run shows Claude Code's tool processes (the Bash tool's shell-snapshot shell, the
@@ -37,25 +37,25 @@ Definitions used here, stated because they are choices rather than givens:
   inside the agent (Read, Edit, Write, MCP tools) start nothing and are charged 0. Older runs fall
   back to how far the tree rose above its median level in the second before the call.
   Overlapping calls are marked: their attribution is a best guess.
-- **Hooks** — recognised by the hook commands configured for the session (`hooks.json`, written
+- **Hooks**: recognised by the hook commands configured for the session (`hooks.json`, written
   at SessionStart; runs older than that use today's config) and, for Claude Code runs, by being
   a `<shell> -c` child born within 1.5 s of a hook event.
-- **Active time** — wall-clock time minus gaps of more than 10 minutes with no hook event,
+- **Active time**: wall-clock time minus gaps of more than 10 minutes with no hook event,
   except inside a tool call. A resumed session keeps its run, so its span can cover days.
-- **Burst** — a sample exceeding baseline by more than the burst threshold (300MB by default,
+- **Burst**: a sample exceeding baseline by more than the burst threshold (300MB by default,
   matching the paper's ">300MB" bursts).
-- **Tool time** — the union of tool-call windows, not their sum, so overlapping concurrent
+- **Tool time**: the union of tool-call windows, not their sum, so overlapping concurrent
   calls cannot push the fraction above 1. Calls that wait on you (AskUserQuestion,
   ExitPlanMode) are left out: their duration is your thinking time. Shares are of active time.
-- **Retry group** — three or more strictly consecutive tool calls of the same type with a
+- **Retry group**: three or more strictly consecutive tool calls of the same type with a
   byte-identical command, matching the paper's definition.
-- **Task peak/avg ratio** — session peak memory over session mean memory, the shape of the
+- **Task peak/avg ratio**: session peak memory over session mean memory, the shape of the
   paper's 15.4× headline figure.
 
 ## Known divergences from the paper's setup
 
-These are structural, known before any data was collected, and they are why some rows below
-cannot match even in principle:
+These come from how the setup differs. They were known before any data was collected, and they
+explain why some rows below can't match even in principle:
 
 1. **No container.** The paper runs Claude Code inside Podman and attributes 29–45% of task
    time to container initialization. Cordon measures a natively-installed agent, so the
@@ -65,7 +65,7 @@ cannot match even in principle:
    ~185MB. The measured target here is a desktop Claude Code install spanning ~10–11 processes,
    with a resting tree footprint several times larger. Ratios computed against that larger
    baseline are compressed relative to the paper's, and absolute megabyte comparisons are not
-   meaningful — the *shape* of the burst behaviour is what carries over.
+   meaningful. What carries over is the shape of the burst behaviour.
 3. **RSS double-counts shared pages** across a parent and its children. The paper reports RSS
    too, so the bias is shared, but it grows with process count and this tree is wider.
 4. **Sampling is 250ms, not the paper's continuous accounting.** Tool calls shorter than one
@@ -267,8 +267,7 @@ def _groups_section(dataset: DatasetMetrics) -> list[str]:
     ]
     if hook_cpu > 0:
         lines += [
-            f"Hooks used **{hook_cpu:.0f} CPU-s**; every tool call together was charged "
-            f"**{dataset.total_tool_cpu_s:.0f} CPU-s**.",
+            f"Hooks used {hook_cpu:.0f} CPU-s; every tool call together was charged {dataset.total_tool_cpu_s:.0f} CPU-s.",
             "",
         ]
     headers = ["Kind", "What", "Processes", "CPU (s)", "Peak (MB)"]
@@ -341,7 +340,7 @@ def _run_table(runs: Sequence[RunMetrics]) -> str:
     )
 
 
-def render_report(dataset: DatasetMetrics, title: str = "Stage 1 — Characterization Findings") -> str:
+def render_report(dataset: DatasetMetrics, title: str = "Stage 1: characterization findings") -> str:
     generated = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
 
     sections = [
@@ -367,7 +366,7 @@ def render_report(dataset: DatasetMetrics, title: str = "Stage 1 — Characteriz
 
     if dataset.degraded_runs:
         sections += [
-            f"> **{dataset.degraded_runs} of {dataset.n_runs} runs analyzed in degraded mode.** "
+            f"> {dataset.degraded_runs} of {dataset.n_runs} runs analyzed in degraded mode. "
             "Their metrics are partial; see the run log for tracebacks.",
             "",
         ]
