@@ -11,7 +11,7 @@ from typing import Any
 from cordon.analysis.dataset import Run
 from cordon.wrapper.logging_setup import get_logger, log_failure
 from cordon.wrapper.reduce import union_seconds
-from cordon.wrapper.schema import INTERACTIVE_TOOLS, Sample, ToolCallRecord
+from cordon.wrapper.schema import CODE_MODE_TOOLS, INTERACTIVE_TOOLS, Sample, ToolCallRecord
 
 BURST_THRESHOLD_MB = 300.0
 BASELINE_QUANTILE = 0.1
@@ -233,6 +233,8 @@ class DatasetMetrics:
     # Calls that started and never ended (blocked, denied, interrupted), by tool.
     unpaired_by_tool: dict[str, int] = field(default_factory=dict)
     total_tool_cpu_s: float = 0.0
+    # Code Mode REPL steps from every run's summary.json, each tagged with its task_id.
+    code_mode_steps: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -355,8 +357,10 @@ def burst_profile(run: Run, threshold_mb: float = BURST_THRESHOLD_MB) -> BurstPr
 
 
 def _group_stats(groups: dict[str, list[ToolCallRecord]]) -> list[ToolTypeStats]:
-    # Shares are of working tool time: a plan waiting 12 minutes for approval is not work.
-    total_time = sum(call.duration_s for calls in groups.values() for call in calls if call.tool_type not in INTERACTIVE_TOOLS)
+    # Shares are of working tool time: a plan waiting 12 minutes for approval is not work, and a
+    # REPL's window holds the calls its code made, which are counted on their own rows.
+    unshared = (*INTERACTIVE_TOOLS, *CODE_MODE_TOOLS)
+    total_time = sum(call.duration_s for calls in groups.values() for call in calls if call.tool_type not in unshared)
     stats = []
     for name, calls in groups.items():
         durations = [call.duration_s for call in calls]
@@ -367,7 +371,7 @@ def _group_stats(groups: dict[str, list[ToolCallRecord]]) -> list[ToolTypeStats]
                 tool_type=name,
                 n_calls=len(calls),
                 total_time_s=round(sum(durations), 3),
-                time_share=0.0 if name in INTERACTIVE_TOOLS else _ratio(sum(durations), total_time),
+                time_share=0.0 if name in unshared else _ratio(sum(durations), total_time),
                 mean_duration_s=_mean(durations),
                 mean_peak_mb=_mean(peaks),
                 max_peak_mb=round(max(peaks), 3) if peaks else 0.0,
@@ -382,12 +386,17 @@ def _group_stats(groups: dict[str, list[ToolCallRecord]]) -> list[ToolTypeStats]
 
 def added_mb(call: ToolCallRecord) -> float:
     """Memory the call itself is charged with: its own processes when the run recorded them,
-    else its rise above the pre-call level of the whole tree."""
-    return call.own_peak_mb if call.attribution == "subtree" else call.delta_peak_mb
+    else its rise above the pre-call level of the whole tree. A REPL's rise contains the calls
+    its code made, which are charged on their own rows, so it is not charged again."""
+    if call.attribution == "subtree":
+        return call.own_peak_mb
+    return 0.0 if call.tool_type in CODE_MODE_TOOLS else call.delta_peak_mb
 
 
 def added_cpu(call: ToolCallRecord) -> float:
-    return call.own_avg_cpu_pct if call.attribution == "subtree" else call.delta_cpu_pct
+    if call.attribution == "subtree":
+        return call.own_avg_cpu_pct
+    return 0.0 if call.tool_type in CODE_MODE_TOOLS else call.delta_cpu_pct
 
 
 def heaviest_calls(calls: Sequence[ToolCallRecord], limit: int = HEAVY_CALL_LIMIT) -> list[HeavyCall]:
@@ -519,6 +528,12 @@ def analyze_dataset(runs: Sequence[Run], burst_threshold_mb: float = BURST_THRES
         process_groups=merge_process_groups(runs),
         unpaired_by_tool=dict(sorted(unpaired.items(), key=lambda kv: -kv[1])),
         total_tool_cpu_s=tool_cpu_seconds(all_calls),
+        code_mode_steps=[
+            {**step, "task_id": run.task_id}
+            for run in runs
+            for step in run.summary.get("code_mode_steps") or []
+            if isinstance(step, dict)
+        ],
     )
 
     if not per_run:
