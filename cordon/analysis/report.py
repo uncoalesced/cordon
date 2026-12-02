@@ -293,10 +293,15 @@ def _groups_section(dataset: DatasetMetrics) -> list[str]:
     return [*lines, _table(headers, rows), ""]
 
 
+CODE_MODE_STEP_LIMIT = 25
+
+
 def _code_mode_section(dataset: DatasetMetrics) -> list[str]:
-    steps = dataset.code_mode_steps
-    if not steps:
+    if not dataset.code_mode_steps:
         return []
+    ranked = sorted(dataset.code_mode_steps, key=lambda s: (s.get("cpu_s", 0.0), s.get("added_peak_mb", 0.0)), reverse=True)
+    steps = ranked[:CODE_MODE_STEP_LIMIT]
+    more = len(ranked) - len(steps)
     multi = dataset.n_runs > 1
     headers = ["Step", "Children", "Max parallel", "Envelope (s)", "Own (s)", "Added (MB)", "Added CPU", "CPU (s)", "Tools"]
     if multi:
@@ -327,9 +332,10 @@ def _code_mode_section(dataset: DatasetMetrics) -> list[str]:
         "CPU cover the processes the REPL and its calls own, each counted once per sample; the "
         "calls also keep their own rows above, and the REPL row is never charged for them. The "
         "code itself is never recorded, only its length and a hash. *(rise)*: no per-process "
-        "data, so the tree's rise over the REPL's pre-call level.",
+        "data, so the tree's rise over the REPL's pre-call level. Heaviest CPU first.",
         "",
         _table(headers, rows),
+        *([f"{more} more step(s) not shown.", ""] if more else []),
         "",
     ]
 

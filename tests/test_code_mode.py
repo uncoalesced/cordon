@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from test_attribution import INLINE_HOOK, _claude_run  # tests/ is on sys.path (rootdir conftest)
 
 import cordon.analysis.report as report_module
 from cordon.analysis.dataset import load_dataset
@@ -27,7 +28,6 @@ from cordon.wrapper.schema import (
     ToolCallRecord,
     read_jsonl,
 )
-from tests.test_attribution import INLINE_HOOK, _claude_run
 
 AGENT = 100
 BASH = r"C:\Program Files\Git\bin\bash.exe"
@@ -303,6 +303,16 @@ def test_report_has_a_code_mode_section_for_repl_runs(tmp_path: Path, frozen_clo
     assert text.index("## Code Mode steps") < text.index("## Per-tool-type breakdown")
     repl_row = next(line for line in text.splitlines() if line.startswith("| REPL |"))
     assert "holds its calls" in repl_row
+
+
+def test_code_mode_section_lists_the_heaviest_steps_and_counts_the_rest():
+    from cordon.analysis.metrics import DatasetMetrics
+    from cordon.analysis.report import CODE_MODE_STEP_LIMIT, _code_mode_section
+
+    steps = [{"command": f"step {i}", "cpu_s": float(i)} for i in range(CODE_MODE_STEP_LIMIT + 2)]
+    lines = "\n".join(_code_mode_section(DatasetMetrics(n_runs=1, code_mode_steps=steps)))
+    assert f"step {CODE_MODE_STEP_LIMIT + 1}" in lines and "`step 0`" not in lines and "`step 1`" not in lines
+    assert "2 more step(s) not shown." in lines
 
 
 def test_repl_window_is_left_out_of_tool_time_shares(make_call):
