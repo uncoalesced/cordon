@@ -165,9 +165,10 @@ cordon install-hooks --scope user --write            # every repo (~/.claude/set
 cordon install-hooks --target path/to/repo --agent codex --write
 ```
 
-This writes `.codex/hooks.json` and turns on `codex_hooks = true` in `.codex/config.toml`, since
-hooks are still opt-in there. Run `/hooks` inside Codex once to trust it. It's the newest hook
-system of the five, so check that it fires on your version before trusting the numbers.
+This writes `.codex/hooks.json` and sets `codex_hooks = true` in `.codex/config.toml`. Current
+Codex has hooks on by default and keeps `codex_hooks` as an old alias for `[features] hooks`;
+older versions need the flag. Run `/hooks` inside Codex once to trust it, and check that it fires
+on your version before trusting the numbers.
 
 **Hermes Agent**
 
@@ -193,8 +194,9 @@ cordon install-hooks --target path/to/repo --agent cursor --write
 cordon install-hooks --target path/to/repo --agent gemini --write
 ```
 
-Hooks are on by default from v0.26.0. Google is moving some users from Gemini CLI to Antigravity
-CLI, so check which one you actually have.
+Hooks are on by default from v0.26.0. Since 18 June 2026, Gemini CLI only works with paid API
+keys or Code Assist Standard/Enterprise licenses, and other users were moved to Antigravity CLI
+(`agy`), so check which one you actually have.
 
 **Aider, or anything without hooks**
 

@@ -44,8 +44,8 @@ $ uname -a
 Linux localhost 4.14.356-openela-rc1-PoWeR #1 SMP PREEMPT Fri Mar 27 13:36:26 CET 2026 aarch64 Android
 ```
 
-`sched_ext` was mainlined in 6.12. HC8 runs 4.14, an Android LTS vendor kernel, ten major
-releases and roughly five years behind the feature. No configuration change gets this kernel
+`sched_ext` was mainlined in 6.12. HC8 runs 4.14, an Android LTS vendor kernel from late 2017,
+about seven years older than the feature. No configuration change gets this kernel
 there. Reaching 6.12 on this device would mean porting it to a mainline-class kernel.
 
 ### 2. sched_ext interface: FAIL
@@ -176,8 +176,8 @@ Fixing HC8 would take all of the following, in order:
 
 1. Rooting the device (Magisk or equivalent). LineageOS makes this plausible.
 2. A kernel of 6.12 or newer, built with `CONFIG_SCHED_CLASS_EXT`. HC8 is on 4.14. For an
-   Android device this means a full mainline-class kernel port, not a config flag. Devices on
-   4.14 GKI essentially never receive one.
+   Android device this means a full mainline-class kernel port, not a config flag. Devices that
+   shipped on 4.14 essentially never receive one.
 3. `CONFIG_DEBUG_INFO_BTF` in that kernel, which Android builds usually strip.
 4. Escaping the `untrusted_app_27` SELinux domain, or running the controller from a context that
    was never in it.

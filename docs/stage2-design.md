@@ -172,8 +172,8 @@ anything is worse than saying nothing.
 ## What is deliberately not built
 
 **No userspace freeze-escalation loop.** §5.3 escalates throttling to `cgroup.freeze` when
-throttling alone is not enough. The backend exposes `freeze()` and `thaw()`, but nothing calls
-them automatically, and that is on purpose. A userspace loop that polls pressure and decides when
+throttling alone is not enough. Nothing in Cordon freezes a call on its own, and that is on
+purpose (the backend's unused `freeze()` and `thaw()` were removed in d38db63). A userspace loop that polls pressure and decides when
 to freeze *is* `oomd`, and §4's responsiveness argument is that this loop is too slow:
 tens of milliseconds per round trip against bursts that last 1–2 seconds and change at 3GB/s.
 Hand-rolling the thing the paper says does not work, just to have something to show before the
