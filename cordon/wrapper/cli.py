@@ -409,6 +409,13 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_mcp(args: argparse.Namespace) -> int:
+    from cordon import mcp
+
+    configure(level=logging.DEBUG if args.verbose else logging.INFO, to_stderr=False)  # stdout carries JSON-RPC only
+    return mcp.serve(_runs_root(args))
+
+
 def build_parser() -> argparse.ArgumentParser:
     from cordon.analysis.metrics import BURST_THRESHOLD_MB
     from cordon.control.contention import DEFAULT_WORK
@@ -496,6 +503,10 @@ def build_parser() -> argparse.ArgumentParser:
     status.add_argument("--clean", action="store_true", help="stop samplers whose agent is gone or idle")
     status.add_argument("--all", action="store_true", help="include sessions that never called a tool")
     status.set_defaults(func=cmd_status)
+
+    mcp_parser = subparsers.add_parser("mcp", help="read-only MCP server over stdio (sessions, top calls, SQL)")
+    mcp_parser.add_argument("--runs", default=None, help="runs directory (default: the hook's run root)")
+    mcp_parser.set_defaults(func=cmd_mcp)
 
     wrap = subparsers.add_parser("wrap", help="run an agent with no hook system (e.g. Aider) as a child and sample it directly")
     wrap.add_argument("--interval", type=float, default=None)

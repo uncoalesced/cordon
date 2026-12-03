@@ -270,10 +270,31 @@ cordon analyze --runs runs --out findings.md   # --json for raw numbers
 cordon control contend --out contention.md     # guarded vs unguarded under CPU contention
 ```
 
+## MCP server
+
+`cordon mcp` is a read-only MCP server over stdio. It lets an agent ask about its own recorded
+sessions. Tools: `list_sessions`, `session_summary`, `top_calls` (by `cpu`, `memory` or `wall`)
+and `query`, which runs one `SELECT` over a read-only SQLite export of the runs. Every tool has an
+output schema, so Code Mode snippets can chain them. Command text comes back redacted.
+
+```bash
+claude mcp add cordon -- cordon mcp
+```
+
+Or in an `mcp.json` / `.mcp.json`:
+
+```json
+{ "mcpServers": { "cordon": { "command": "cordon", "args": ["mcp"] } } }
+```
+
+It reads the same run root as `cordon report`. Pass `--runs <dir>` or set `CORDON_RUN_ROOT` to
+point it somewhere else.
+
 ## Layout
 
 ```
 assets/             logo, banner, social preview (see docs/design-language.md)
+cordon/mcp.py     `cordon mcp`: stdio MCP server over recorded runs
 cordon/host.py    the one place Linux, macOS and Windows differ: paths, quoting, detaching, data dirs
 cordon/wrapper/   hooks, sampler, reducer, finalize/report/status, doctor, agent registry, wrap
 cordon/analysis/  the analysis passes and the report
