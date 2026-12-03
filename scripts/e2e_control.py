@@ -77,7 +77,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--expect", default=DEFAULT_EXPECT.get(sys.platform, "null"),
                         help="comma-separated acceptable backend names")  # fmt: skip
     parser.add_argument("--hint", default="memory:64M,cpu:low", help="AGENT_RESOURCE_HINT for the call")
-    parser.add_argument("--mb", type=int, default=200, help="MB the child allocates")
+    # 1.5x the 64M hint crosses memory.high; 3x (200) could be throttled past --timeout on runners without swap.
+    parser.add_argument("--mb", type=int, default=96, help="MB the child allocates")
     parser.add_argument("--hold", type=float, default=1.5, help="seconds the child holds the memory")
     parser.add_argument("--timeout", type=float, default=120.0)
     args = parser.parse_args(argv)
