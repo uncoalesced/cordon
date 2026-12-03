@@ -1,0 +1,20 @@
+{
+ "active_s": 0.796,
+ "attribution_mode": "delta",
+ "bad_markers": 0,
+ "empty": true,
+ "empty_windows": 0,
+ "hooks_from": "",
+ "n_samples": 1,
+ "n_toolcalls": 0,
+ "orphan_ends": 0,
+ "partial_samples": 0,
+ "process_groups": [],
+ "schema_version": 2,
+ "span_s": 0.0,
+ "task_id": "02f5adbf-69c6-40fe-8dc0-e719973a1b52",
+ "tool_time_fraction": 0.0,
+ "tool_time_s": 0.0,
+ "unpaired_by_tool": {},
+ "unpaired_starts": 0
+}
