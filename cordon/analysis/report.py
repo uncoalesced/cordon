@@ -8,7 +8,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from cordon.analysis.metrics import DatasetMetrics, HeavyCall, RunMetrics, ToolTypeStats
-from cordon.wrapper.schema import INTERACTIVE_TOOLS
+from cordon.wrapper.schema import CODE_MODE_TOOLS, INTERACTIVE_TOOLS
 
 PAPER = "AgentCgroup §6"
 
@@ -216,7 +216,11 @@ def _tool_table(stats: Sequence[ToolTypeStats], label: str) -> str:
                 entry.tool_type,
                 str(entry.n_calls),
                 f"{entry.total_time_s:.1f}",
-                "waits on you" if entry.tool_type in INTERACTIVE_TOOLS else _pct(entry.time_share),
+                "waits on you"
+                if entry.tool_type in INTERACTIVE_TOOLS
+                else "holds its calls"
+                if entry.tool_type in CODE_MODE_TOOLS
+                else _pct(entry.time_share),
                 f"{entry.mean_duration_s:.2f}",
                 f"{entry.mean_delta_peak_mb:.1f}",
                 f"{entry.max_delta_peak_mb:.1f}",
@@ -287,6 +291,53 @@ def _groups_section(dataset: DatasetMetrics) -> list[str]:
             row.append(str(g.get("runs", 1)))
         rows.append(row)
     return [*lines, _table(headers, rows), ""]
+
+
+CODE_MODE_STEP_LIMIT = 25
+
+
+def _code_mode_section(dataset: DatasetMetrics) -> list[str]:
+    if not dataset.code_mode_steps:
+        return []
+    ranked = sorted(dataset.code_mode_steps, key=lambda s: (s.get("cpu_s", 0.0), s.get("added_peak_mb", 0.0)), reverse=True)
+    steps = ranked[:CODE_MODE_STEP_LIMIT]
+    more = len(ranked) - len(steps)
+    multi = dataset.n_runs > 1
+    headers = ["Step", "Children", "Max parallel", "Envelope (s)", "Own (s)", "Added (MB)", "Added CPU", "CPU (s)", "Tools"]
+    if multi:
+        headers.insert(0, "Task")
+    rows = []
+    for step in steps:
+        tools = ", ".join(f"{tool} {count}" for tool, count in (step.get("child_tools") or {}).items())
+        row = [
+            "`" + str(step.get("command", ""))[:60].replace("|", "\\|").replace("`", "'").replace("\n", " ") + "`",
+            str(step.get("children", 0)),
+            str(step.get("max_parallel", 0)),
+            f"{step.get('envelope_s', 0.0):.1f}",
+            f"{step.get('own_s', 0.0):.1f}",
+            f"{step.get('added_peak_mb', 0.0):.0f}" + ("" if step.get("attribution") == "subtree" else " (rise)"),
+            f"{step.get('added_cpu_pct', 0.0):.0f}%",
+            f"{step.get('cpu_s', 0.0):.1f}",
+            tools or "none",
+        ]
+        if multi:
+            row.insert(0, str(step.get("task_id", ""))[:24])
+        rows.append(row)
+    return [
+        "## Code Mode steps",
+        "",
+        "Each REPL call runs code that calls other tools, often several at once. A step's envelope "
+        "runs from the REPL's start to the end of its last call; own time is the envelope minus "
+        "the union of its calls' windows, so parallel calls are not subtracted twice. Memory and "
+        "CPU cover the processes the REPL and its calls own, each counted once per sample; the "
+        "calls also keep their own rows above, and the REPL row is never charged for them. The "
+        "code itself is never recorded, only its length and a hash. *(rise)*: no per-process "
+        "data, so the tree's rise over the REPL's pre-call level. Heaviest CPU first.",
+        "",
+        _table(headers, rows),
+        *([f"{more} more step(s) not shown.", ""] if more else []),
+        "",
+    ]
 
 
 def _never_ran_section(unpaired: dict[str, Any]) -> list[str]:
@@ -397,6 +448,7 @@ def render_report(dataset: DatasetMetrics, title: str = "Stage 1: characterizati
         "",
         _heavy_table(dataset.heaviest_calls),
         "",
+        *_code_mode_section(dataset),
         *_groups_section(dataset),
         *_never_ran_section(dataset.unpaired_by_tool),
         "## Per-tool-type breakdown",

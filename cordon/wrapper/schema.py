@@ -36,6 +36,12 @@ DEFAULT_INTERVAL_S = 0.25
 # Tools whose duration is the human's thinking time, not work the tool did.
 INTERACTIVE_TOOLS = ("AskUserQuestion", "ExitPlanMode", "EnterPlanMode")
 
+# Claude Code's Code Mode: one REPL call runs model-written code that calls other tools. Each inner
+# call fires its own PreToolUse/PostToolUse with a tool_use_id of "repl_<id>" and no parent id
+# (Claude Code 2.1.327; see gates/L2-code-mode.md).
+CODE_MODE_TOOLS = ("REPL", "Eval")
+INNER_CALL_PREFIX = "repl_"
+
 
 @dataclass
 class Sample:
@@ -140,9 +146,15 @@ class ToolCallRecord:
     own_avg_cpu_pct: float = 0.0
     own_procs: int = 0
     attribution: str = "delta"
+    # Code Mode: call_key of the REPL call this call ran inside. Written only when set, so
+    # toolcalls.jsonl of runs without REPL calls is unchanged.
+    parent_call: str = ""
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        payload = asdict(self)
+        if not self.parent_call:
+            del payload["parent_call"]
+        return payload
 
     @classmethod
     def from_dict(cls, raw: dict[str, Any]) -> ToolCallRecord:
@@ -171,6 +183,7 @@ class ToolCallRecord:
             own_avg_cpu_pct=float(raw.get("own_avg_cpu_pct", 0.0)),
             own_procs=int(raw.get("own_procs", 0)),
             attribution=str(raw.get("attribution", "delta")),
+            parent_call=str(raw.get("parent_call", "")),
         )
 
 
@@ -196,7 +209,19 @@ def call_key_for(session_id: str, tool_name: str, tool_input: Any, tool_use_id: 
     return digest.hexdigest()[:16]
 
 
+def summarize_code(tool_input: dict[str, Any]) -> str:
+    """A REPL call's command: its description plus the code's size and hash, never the code."""
+    code = tool_input.get("code")
+    code = code if isinstance(code, str) else ""
+    digest = hashlib.sha256(code.encode("utf-8", "surrogatepass")).hexdigest()[:12]
+    stamp = f"[code {len(code)} chars, sha256 {digest}]"
+    description = tool_input.get("description")
+    return f"{description[:200]} {stamp}" if isinstance(description, str) and description else stamp
+
+
 def summarize_command(tool_name: str, tool_input: Any, limit: int = 2000) -> str:
+    if tool_name in CODE_MODE_TOOLS and isinstance(tool_input, dict):
+        return summarize_code(tool_input)
     if isinstance(tool_input, dict):
         for key in ("command", "file_path", "pattern", "path", "prompt", "url"):
             value = tool_input.get(key)

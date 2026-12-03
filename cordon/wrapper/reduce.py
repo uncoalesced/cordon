@@ -14,8 +14,10 @@ from typing import Any
 from cordon.redact import redact
 from cordon.wrapper.logging_setup import get_logger, log_failure
 from cordon.wrapper.schema import (
+    CODE_MODE_TOOLS,
     EVENT_TOOL_END,
     EVENT_TOOL_START,
+    INNER_CALL_PREFIX,
     INTERACTIVE_TOOLS,
     MARKERS_FILENAME,
     PROCS_FILENAME,
@@ -60,6 +62,8 @@ class ReduceResult:
     attribution_mode: str = "delta"
     hooks_from: str = ""
     process_groups: list[dict[str, Any]] = field(default_factory=list)
+    # One entry per Code Mode REPL call (see code_mode_steps); written only when there are any.
+    code_mode_steps: list[dict[str, Any]] = field(default_factory=list)
     records: list[ToolCallRecord] = field(default_factory=list)
 
     @property
@@ -67,7 +71,8 @@ class ReduceResult:
         return self.n_toolcalls == 0
 
     def to_dict(self) -> dict[str, Any]:
-        payload = {k: v for k, v in self.__dict__.items() if k != "records"}
+        skip = {"records"} if self.code_mode_steps else {"records", "code_mode_steps"}
+        payload = {k: v for k, v in self.__dict__.items() if k not in skip}
         payload["run_dir"] = redact(self.run_dir)
         payload["schema_version"] = SCHEMA_VERSION
         payload["empty"] = self.empty
@@ -471,6 +476,98 @@ def union_seconds(intervals: Iterable[tuple[float, float]]) -> float:
     return total + (cur_end - cur_start)
 
 
+# call_key_for's fallback when the agent sent no tool_use_id: such a call can only be linked by time.
+_HASHED_KEY = re.compile(r"[0-9a-f]{16}")
+
+
+def link_code_mode(records: list[ToolCallRecord]) -> dict[int, list[int]]:
+    """{REPL record index: indexes of the calls its code made}; sets parent_call on each child.
+
+    A `repl_` call belongs to the latest REPL that started before it, even after that REPL
+    returned (the async REPL keeps running its code). A call with no tool_use_id belongs to the
+    REPL whose window it starts in. A call with any other id is a top-level call the model made
+    alongside the REPL, never a child.
+    """
+    repls = [i for i, r in enumerate(records) if r.tool_type in CODE_MODE_TOOLS]
+    children: dict[int, list[int]] = {i: [] for i in repls}
+    for j, record in enumerate(records):
+        inner = record.call_key.startswith(INNER_CALL_PREFIX)
+        if not repls or record.tool_type in CODE_MODE_TOOLS or not (inner or _HASHED_KEY.fullmatch(record.call_key)):
+            continue
+        started = [i for i in repls if records[i].start_ts - START_SLACK_S <= record.start_ts]
+        if not inner:
+            started = [i for i in started if record.start_ts <= records[i].end_ts]
+        if started:
+            parent = max(started, key=lambda i: records[i].start_ts)
+            record.parent_call = records[parent].call_key
+            children[parent].append(j)
+    return children
+
+
+def max_parallel(intervals: list[tuple[float, float]]) -> int:
+    """Most intervals open at one instant (an interval ending as another starts does not overlap)."""
+    events = sorted([(start, 1) for start, _ in intervals] + [(end, -1) for _, end in intervals])
+    best = open_now = 0
+    for _, step in events:
+        open_now += step
+        best = max(best, open_now)
+    return best
+
+
+def code_mode_steps(
+    records: list[ToolCallRecord],
+    children: dict[int, list[int]],
+    samples: list[Sample],
+    times: list[float],
+    owned: list[dict[int, float]] | None,
+) -> list[dict[str, Any]]:
+    """One row per REPL call: its envelope, own time, children and what the whole step cost.
+
+    The envelope runs from the REPL's start to whichever ends last, the REPL or a child (async
+    REPL code can outlive the call). Own time is the envelope minus the union of child windows,
+    so parallel children are not subtracted twice. Memory and CPU are summed per sample over the
+    processes the REPL and its children own, each process once, so overlapping children are not
+    double counted either. Without per-process data the step falls back to the tree's rise over
+    the REPL's pre-call level.
+    """
+    steps = []
+    for i, kids in children.items():
+        parent = records[i]
+        start = parent.start_ts
+        end = max([parent.end_ts, *(records[j].end_ts for j in kids)])
+        spans = [(max(start, records[j].start_ts), records[j].end_ts) for j in kids]
+        window = slice_samples(samples, times, start, end)
+        if owned is not None:
+            # shortcut: a pid recycled between two calls of one step keeps only one birth time.
+            own = {pid: born for k in (i, *kids) for pid, born in owned[k].items()}
+            peak, cpu = own_usage(window, own)
+            attribution = "subtree"
+        else:
+            peak = max((s.mem_mb for s in window), default=parent.pre_call_mb) - parent.pre_call_mb
+            cpu = (sum(s.cpu_pct for s in window) / len(window) - parent.pre_call_cpu_pct) if window else 0.0
+            attribution = "delta"
+        tools: dict[str, int] = {}
+        for j in kids:
+            tools[records[j].tool_type] = tools.get(records[j].tool_type, 0) + 1
+        steps.append(
+            {
+                "call_key": parent.call_key,
+                "command": parent.command,
+                "start_ts": start,
+                "envelope_s": round(end - start, 3),
+                "own_s": round(max(0.0, end - start - union_seconds(spans)), 3),
+                "children": len(kids),
+                "child_tools": tools,
+                "max_parallel": max_parallel(spans),
+                "added_peak_mb": round(max(0.0, peak), 3),
+                "added_cpu_pct": round(max(0.0, cpu), 2),
+                "cpu_s": round(max(0.0, cpu) / 100.0 * (end - start), 2),
+                "attribution": attribution,
+            }
+        )
+    return steps
+
+
 NO_END_STATUS = "no end event"
 
 
@@ -600,11 +697,20 @@ def reduce_run(run_dir: Path, task_id: str | None = None, write: bool = True) ->
                 end_ts=end.ts,
             )
 
-    for record, overlaps in zip(result.records, count_overlaps(intervals)):
-        record.concurrent_calls = overlaps
+    children = link_code_mode(result.records)
+    overlaps = count_overlaps(intervals)
+    for parent, kids in children.items():
+        for kid in kids:  # a REPL always overlaps the calls its own code made: that is not sharing
+            if intervals[kid][0] < intervals[parent][1] and intervals[parent][0] < intervals[kid][1]:
+                overlaps[parent] -= 1
+                overlaps[kid] -= 1
+    for record, count in zip(result.records, overlaps):
+        record.concurrent_calls = count
 
+    owned = None
     if procs or any(s.kids for s in samples):
-        attribute_processes(run_dir, result, markers, samples, times, procs, tool_windows)
+        owned = attribute_processes(run_dir, result, markers, samples, times, procs, tool_windows)
+    result.code_mode_steps = code_mode_steps(result.records, children, samples, times, owned)
     result.n_toolcalls = len(result.records)
     work = [w for w, r in zip(intervals, result.records) if r.tool_type not in INTERACTIVE_TOOLS]
     result.tool_time_s = round(union_seconds(work), 3)
@@ -642,8 +748,12 @@ def attribute_processes(
     times: list[float],
     procs: list[dict[str, Any]],
     tool_windows: list[tuple[float, float]],
-) -> None:
-    """Charge each call for its own processes and group the rest (hooks, background, other)."""
+) -> list[dict[int, float]]:
+    """Charge each call for its own processes and group the rest (hooks, background, other).
+
+    Returns each call's {pid: created}. Every process has at most one owner, so a REPL call and
+    the calls its code made are never charged for the same process.
+    """
     from cordon.wrapper.hookconfig import HookMatcher, collect, load_snapshot
 
     hooks = load_snapshot(run_dir)
@@ -679,6 +789,7 @@ def attribute_processes(
 
     windows = [(r.start_ts, r.end_ts) for r in result.records]
     result.process_groups = process_groups(samples, procs, tops, kinds, owned, windows, [r.command for r in result.records])
+    return owned
 
 
 def _write_outputs(run_dir: Path, result: ReduceResult) -> None:
