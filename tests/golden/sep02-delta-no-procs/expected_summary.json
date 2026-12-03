@@ -1,0 +1,22 @@
+{
+ "active_s": 389.87,
+ "attribution_mode": "delta",
+ "bad_markers": 0,
+ "empty": false,
+ "empty_windows": 0,
+ "hooks_from": "",
+ "n_samples": 2729,
+ "n_toolcalls": 25,
+ "orphan_ends": 0,
+ "partial_samples": 0,
+ "process_groups": [],
+ "schema_version": 2,
+ "span_s": 682.01,
+ "task_id": "90460bc8-29f0-4371-992e-c11ca5aac156",
+ "tool_time_fraction": 0.2248,
+ "tool_time_s": 87.64,
+ "unpaired_by_tool": {
+  "Bash": 1
+ },
+ "unpaired_starts": 1
+}

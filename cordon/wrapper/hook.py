@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from cordon import host
+from cordon.redact import redact
 from cordon.wrapper.logging_setup import configure, get_logger, log_failure
 from cordon.wrapper.sampler import (
     DEFAULT_INTERVAL_S,
@@ -223,7 +224,7 @@ def build_marker(payload: dict[str, Any], now: float, agent_pid: int, spawn_ts: 
     # Hermes nests the tool-call id in "extra" instead of sending it top-level.
     extra = payload.get("extra") if isinstance(payload.get("extra"), dict) else {}
     tool_use_id = str(payload.get("tool_use_id") or extra.get("tool_call_id") or "")
-    cwd = str(payload.get("cwd", ""))
+    cwd = redact(str(payload.get("cwd", "")))
 
     if kind == "start":
         # A session_start's command is how it started (startup/resume/clear/compact), which is
@@ -243,7 +244,7 @@ def build_marker(payload: dict[str, Any], now: float, agent_pid: int, spawn_ts: 
             session_id=session_id,
             call_key=call_key_for(session_id, tool_name, tool_input, tool_use_id),
             tool_type=tool_name,
-            command=summarize_command(tool_name, tool_input),
+            command=redact(summarize_command(tool_name, tool_input)),
             cwd=cwd,
             agent_pid=agent_pid,
         )
@@ -254,7 +255,7 @@ def build_marker(payload: dict[str, Any], now: float, agent_pid: int, spawn_ts: 
             session_id=session_id,
             call_key=call_key_for(session_id, tool_name, tool_input, tool_use_id),
             tool_type=tool_name,
-            command=summarize_command(tool_name, tool_input),
+            command=redact(summarize_command(tool_name, tool_input)),
             cwd=cwd,
             exit_status=_exit_status(_response_source(payload, extra)),
             agent_pid=agent_pid,

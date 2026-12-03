@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from cordon.redact import redact
+
 LOGGER_NAME = "cordon"
 _FORMAT = "%(asctime)s %(levelname)-7s %(name)s %(message)s"
 
@@ -65,7 +67,7 @@ def log_failure(logger: logging.Logger, message: str, **context: Any) -> None:
         rendered = json.dumps(context, default=repr, sort_keys=True)
     except (TypeError, ValueError):
         rendered = repr(context)
-    logger.error("%s | context=%s", message, rendered, exc_info=True)
+    logger.error("%s | context=%s", message, redact(rendered), exc_info=True)
 
 
 def reset_for_tests() -> None:

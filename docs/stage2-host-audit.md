@@ -12,7 +12,7 @@ not rejected. Stage 2a therefore did not run.
 | Device | Tailscale name | OS per Tailscale | Result |
 |---|---|---|---|
 | 1: `u0_a153@100.97.181.3:8022` | `headless-chicken-8-pro` | android | **NO-GO** (this is HC8) |
-| 2: `joel-folding@100.102.57.7` | `joel-folding` | linux | **UNAUDITED** (SSH auth failed) |
+| 2: `host2@100.102.57.7` | `host2` | linux | **UNAUDITED** (SSH auth failed) |
 
 ## Device 1 is HC8
 
@@ -86,8 +86,8 @@ This is not a NO-GO. The machine is up, SSH is listening, and the account exists
 key:
 
 ```
-$ ssh joel-folding@100.102.57.7 'id'
-joel-folding@100.102.57.7: Permission denied (publickey,password).
+$ ssh host2@100.102.57.7 'id'
+host2@100.102.57.7: Permission denied (publickey,password).
 ```
 
 Three routes were tried, and all hit the same wall:
@@ -97,11 +97,11 @@ $ ssh -v ... | grep -i offering
 debug1: Offering public key: .../id_ed25519 ED25519 SHA256:bModcu6ivU3HafTo9lDF+eh5rr4VqIznZiibZc+JxjY
 debug1: Authentications that can continue: publickey,password
 
-$ ssh joel-folding@joel-folding.tail9824be.ts.net 'id'
-joel-folding@joel-folding.tail9824be.ts.net: Permission denied (publickey,password).
+$ ssh host2@host2.tail9824be.ts.net 'id'
+host2@host2.tail9824be.ts.net: Permission denied (publickey,password).
 
-$ ssh u0_a153@100.97.181.3 -p 8022 'ssh joel-folding@100.102.57.7 id'
-joel-folding@100.102.57.7: Permission denied (publickey,password).
+$ ssh u0_a153@100.97.181.3 -p 8022 'ssh host2@100.102.57.7 id'
+host2@100.102.57.7: Permission denied (publickey,password).
 ```
 
 The MagicDNS attempt is the telling one. Reaching the tailnet name and still being asked for
@@ -118,7 +118,7 @@ capabilities is known, and none of it should be guessed. **It stays unaudited un
 To unblock, on device 2:
 
 ```
-mkdir -p ~/.ssh && printf '%s\n' 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAnezQcB+4fxGib7JM6OomEqJ3Je7BriHE/sKwT/783l joel anthony@Joel' >> ~/.ssh/authorized_keys && chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys
+mkdir -p ~/.ssh && printf '%s\n' 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAnezQcB+4fxGib7JM6OomEqJ3Je7BriHE/sKwT/783l user@host' >> ~/.ssh/authorized_keys && chmod 700 ~/.ssh && chmod 600 ~/.ssh/authorized_keys
 ```
 
 ## Stage 2b: still blocked, and now dated

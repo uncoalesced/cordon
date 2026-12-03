@@ -1,0 +1,2 @@
+{"event":"session_start","ts":1788504953.2102087,"session_id":"02f5adbf-69c6-40fe-8dc0-e719973a1b52","call_key":"","tool_type":"","command":"","cwd":"E:\\q13j610531q","exit_status":"","hook_overhead_ms":309.25,"agent_pid":2080}
+{"event":"session_end","ts":1788504954.0067062,"session_id":"02f5adbf-69c6-40fe-8dc0-e719973a1b52","call_key":"","tool_type":"","command":"","cwd":"","exit_status":"","hook_overhead_ms":209.95,"agent_pid":2080}
