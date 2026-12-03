@@ -182,15 +182,21 @@ jobs:
           test -x "$bin/cordon-hook" || test -f "$bin/cordon-hook.exe"
           echo '{"hook_event_name":"PostToolUse","session_id":"smoke"}' | CORDON_PORT=1 "$bin/cordon-hook"
           "$bin/cordon" install-hooks --agent codex | grep -q cordon-hook
+          if [ "$RUNNER_OS" = Windows ]; then test -f "$bin/cordon-sampler.exe"; fi
 
       - name: Python side against the built binary
         run: |
           python -m pip install -e ".[dev]"
-          python -m pytest -q --no-cov tests/test_rust_hook.py tests/test_daemon.py
+          python -m pytest -q --no-cov tests/test_rust_hook.py tests/test_daemon.py tests/test_sampler_native.py
 
       - name: Benchmark (informational)
         continue-on-error: true
         run: python scripts/bench_hook_rs.py --n 20
+
+      - name: Sampler bake-off (informational, Windows only)
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        run: python scripts/bench_sampler_rs.py --kids 30 --ticks 200 --rounds 3
 
   linux-cgroup-e2e:
     name: Linux enforcement e2e (real cgroup v2)

@@ -1,7 +1,7 @@
 # Engineered by uncoalesced
 
 [workspace]
-members = ["cordon-hook"]
+members = ["cordon-hook", "cordon-sampler"]
 resolver = "2"
 
 [profile.release]

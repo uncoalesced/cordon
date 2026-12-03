@@ -1,5 +1,6 @@
 # Engineered by uncoalesced
-"""Wheel build hook: compile rust/cordon-hook and ship it in the wheel's scripts, beside `cordon`.
+"""Wheel build hook: compile rust/ and ship cordon-hook (and, on Windows, cordon-sampler) in the
+wheel's scripts, beside `cordon`.
 
 Not maturin: its `bindings = "bin"` refuses `[project.scripts]` ("Defining scripts and working
 with a binary doesn't mix well"), and `cordon` must stay a console script.
@@ -39,8 +40,10 @@ class NativeHookBuild(BuildHookInterface):
             cwd=workspace,
             check=True,
         )
-        name = "cordon-hook.exe" if sys.platform == "win32" else "cordon-hook"
-        build_data["shared_scripts"][str(target_dir / "release" / name)] = name
+        names = ["cordon-hook.exe", "cordon-sampler.exe"] if sys.platform == "win32" else ["cordon-hook"]
+        # cordon-sampler only reads Windows process tables so far (gates/L4-rust-sampler.md).
+        for name in names:
+            build_data["shared_scripts"][str(target_dir / "release" / name)] = name
         build_data["pure_python"] = False
         from packaging.tags import sys_tags
 

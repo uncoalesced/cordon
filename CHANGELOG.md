@@ -29,6 +29,13 @@
   throttle. `control run --hard` sets a hard cap (allocations past it fail) and tells the agent.
 - `control probe` reports the `job` tier on Windows.
 
+### Faster sampling and reducing
+- Windows wheels ship `cordon-sampler.exe` (rust/cordon-sampler). The sampler reads the agent's
+  process tree through it, 1 ms per tick instead of psutil's 12-13 ms, with identical numbers.
+  When the binary is missing or fails, sampling carries on with psutil.
+- `reduce` no longer scans every call for every process, and no longer deep-copies samples
+  it throws away: the largest golden run reduces in 90 ms instead of 166 ms, output unchanged.
+
 ## v1.1.0: macOS and Linux
 
 ### Reports you actually see
