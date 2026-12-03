@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import os
+import shutil
 import signal
+import subprocess
+import sys
 import time
 from collections import Counter
 from collections.abc import Callable
@@ -269,6 +273,7 @@ class TreeSampler:
         writer: JsonlWriter | None = None,
         unique_every: int | None = None,
         procs_writer: JsonlWriter | None = None,
+        kids_since: float | None = None,
     ) -> None:
         self.root_pid = root_pid
         self.interval = max(0.01, float(interval))
@@ -287,7 +292,7 @@ class TreeSampler:
         self.procs_writer = procs_writer
         # Only processes born after (roughly) this sampler started get per-process records: the
         # agent's long-lived helpers (MCP servers, language servers) predate every tool call.
-        self.kids_since = time.time() - KID_GRACE_S
+        self.kids_since = time.time() - KID_GRACE_S if kids_since is None else kids_since
         self._kid_include: dict[int, bool] = {}
 
     def _tree(self) -> list[Any]:
@@ -511,6 +516,121 @@ class TreeSampler:
         return written
 
 
+ENV_SAMPLER_BIN = "CORDON_SAMPLER_BIN"
+NATIVE_SAMPLER = "cordon-sampler.exe" if host.OS == host.WINDOWS else "cordon-sampler"
+
+
+def native_sampler_path() -> str | None:
+    """rust/cordon-sampler: $CORDON_SAMPLER_BIN, else beside this Python (wheel scripts), else PATH."""
+    override = os.environ.get(ENV_SAMPLER_BIN, "").strip()
+    if override:
+        return override if Path(override).is_file() else None
+    beside = Path(sys.executable).parent / NATIVE_SAMPLER
+    return str(beside) if beside.is_file() else shutil.which(NATIVE_SAMPLER)
+
+
+class NativeTreeSampler(TreeSampler):
+    """TreeSampler whose tick reads the process table in cordon-sampler (one snapshot per tick).
+
+    Same Sample, same procs.jsonl records. cpu_pct is psutil's formula on the cumulative CPU
+    seconds the binary reports. Any failure of the binary (missing, exited, bad line) drops this
+    sampler back to psutil for the rest of the run.
+    """
+
+    def __init__(self, binary: str, root_pid: int, **kwargs: Any) -> None:
+        super().__init__(root_pid, **kwargs)
+        self._last_cpu: dict[tuple[int, float], tuple[float, float]] = {}
+        self._native: subprocess.Popen[bytes] | None = None
+        try:
+            self._native = subprocess.Popen(
+                [binary, str(root_pid), repr(self.kids_since)],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+        except OSError:
+            log_failure(self.log, "cannot start native sampler, using psutil", binary=binary)
+
+    def _snapshot(self) -> list[dict[str, Any]] | None:
+        proc = self._native
+        if proc is None or proc.stdin is None or proc.stdout is None:
+            return None
+        try:
+            proc.stdin.write(b"\n")
+            proc.stdin.flush()
+            return json.loads(proc.stdout.readline())["procs"]
+        except (OSError, ValueError, KeyError, TypeError):
+            log_failure(self.log, "native sampler failed, using psutil", root_pid=self.root_pid)
+            self.close()
+            return None
+
+    def close(self) -> None:
+        proc, self._native = self._native, None
+        if proc is not None:
+            try:
+                proc.kill()
+                proc.wait(timeout=5)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+
+    def sample_once(self) -> Sample:
+        started = time.perf_counter()
+        now = time.time()
+        rows = self._snapshot()
+        if rows is None:
+            return super().sample_once()
+        clock = time.monotonic()
+
+        want_unique = self.ticks % self.unique_every == 0
+        mem_bytes = unique = 0
+        cpu_pct = 0.0
+        kids: dict[str, list[float]] = {}
+        last, self._last_cpu = self._last_cpu, {}
+        for row in rows:
+            key = (row["pid"], row["created"])
+            seen = last.get(key)
+            # psutil.cpu_percent(): 0.0 the first time it sees a process.
+            cpu = (row["cpu_s"] - seen[0]) / (clock - seen[1]) * 100.0 if seen and clock > seen[1] else 0.0
+            cpu = max(0.0, cpu)
+            self._last_cpu[key] = (row["cpu_s"], clock)
+            mem_bytes += row["rss"]
+            unique += row["private"]
+            cpu_pct += cpu
+            if row["pid"] != self.root_pid and row["created"] >= self.kids_since:
+                kids[str(row["pid"])] = [round(row["rss"] / _BYTES_PER_MB, 1), round(cpu, 1)]
+                # Already recorded: a fallback to psutil must not write it to procs.jsonl again.
+                self._kid_include[row["pid"]] = True
+                if "cmd" in row and self.procs_writer is not None:
+                    self.procs_writer.write(
+                        {
+                            "pid": row["pid"],
+                            "ppid": row["ppid"],
+                            "created": round(row["created"], 3),
+                            "name": row["name"],
+                            "cmd": redact(" ".join(row["cmd"]))[:300],
+                        }
+                    )
+        live = {row["pid"] for row in rows}
+        self._kid_include = {pid: True for pid in self._kid_include if pid in live}
+        if want_unique and rows:
+            self._last_unique_mb = round(unique / _BYTES_PER_MB, 3)
+
+        sample = Sample(
+            t=now,
+            mem_mb=round(mem_bytes / _BYTES_PER_MB, 3),
+            cpu_pct=round(cpu_pct, 2),
+            n_procs=len(rows),
+            partial=False,
+            mem_mb_unique=self._last_unique_mb,
+            cg_mem_mb=None,  # the binary runs on Windows only, where there is no cgroup
+            kids=kids or None,
+        )
+        self.ticks += 1
+        self.tick_s_total += time.perf_counter() - started
+        return sample
+
+
 def _env_int(name: str, default: int) -> int:
     try:
         return int(os.environ.get(name, "") or default)
@@ -586,5 +706,13 @@ def run_sampler(
         return False
 
     with JsonlWriter(run_dir / SAMPLES_FILENAME) as writer, JsonlWriter(run_dir / PROCS_FILENAME) as procs:
-        sampler = TreeSampler(root_pid=root_pid, interval=interval, writer=writer, procs_writer=procs)
-        return sampler.run(stop_check=should_stop, max_duration_s=max_duration_s)
+        # Windows only: elsewhere the binary has no reader yet (gates/L4-rust-sampler.md).
+        binary = native_sampler_path() if host.OS == host.WINDOWS else None
+        if binary is None:
+            sampler = TreeSampler(root_pid=root_pid, interval=interval, writer=writer, procs_writer=procs)
+            return sampler.run(stop_check=should_stop, max_duration_s=max_duration_s)
+        native = NativeTreeSampler(binary, root_pid, interval=interval, writer=writer, procs_writer=procs)
+        try:
+            return native.run(stop_check=should_stop, max_duration_s=max_duration_s)
+        finally:
+            native.close()

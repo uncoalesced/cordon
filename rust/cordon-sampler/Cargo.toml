@@ -1,0 +1,17 @@
+# Engineered by uncoalesced
+
+[package]
+name = "cordon-sampler"
+# Must equal cordon/__init__.py __version__, like cordon-hook.
+version = "1.1.0"
+edition = "2021"
+description = "Native TreeSampler tick: one process-table snapshot per stdin line, JSON out"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "cordon-sampler"
+path = "src/main.rs"
+
+[dependencies]
+serde_json = "1"

@@ -10,6 +10,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "cordon-sampler"
+version = "1.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"

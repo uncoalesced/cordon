@@ -288,3 +288,30 @@ def test_runs_without_process_data_keep_delta_attribution(run_dir: Path):
     _markers(run_dir, [_start(1.5), _end(2.1)])
     (record,) = reduce_run(run_dir).records
     assert record.attribution == "delta" and record.delta_peak_mb == 200.0
+
+
+def test_latest_window_matches_the_linear_scan_it_replaced():
+    import random
+
+    from cordon.wrapper.reduce import _latest_window
+
+    def linear(windows, born, slack_s):
+        owner = None
+        for i in sorted(range(len(windows)), key=lambda i: windows[i][0]):
+            start, upper = windows[i]
+            if start - slack_s > born:
+                break
+            if born < upper:
+                owner = i
+        return owner
+
+    rng = random.Random(7)
+    for _ in range(300):
+        # Integer-ish times so equal starts, overlaps and born == upper edges all occur.
+        windows = []
+        for _ in range(rng.randint(0, 12)):
+            start = float(rng.randint(0, 40))
+            windows.append((start, start + rng.randint(0, 15)))
+        latest = _latest_window(windows, 1.0)
+        for born in range(-3, 60):
+            assert latest(float(born)) == linear(windows, float(born), 1.0)
