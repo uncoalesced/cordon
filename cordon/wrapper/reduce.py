@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import bisect
+import itertools
 import json
 import re
 import statistics
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -196,6 +197,28 @@ def close_at_post_hook(windows: list[tuple[float, float]], procs: list[dict[str,
     return closed
 
 
+def _latest_window(windows: list[tuple[float, float]], slack_s: float) -> Callable[[float], int | None]:
+    """latest(born): index of the latest-starting window with start - slack_s <= born < upper.
+
+    Equal starts keep index order (stable sort), so the last one wins, as a forward scan would.
+    Bisect to the last window that had started, then walk back only while an earlier window can
+    still be open (prefix max of upper): O(log n + overlap) per process instead of O(calls).
+    """
+    starts = sorted(range(len(windows)), key=lambda i: windows[i][0])
+    opens = [windows[i][0] - slack_s for i in starts]
+    reach = list(itertools.accumulate((windows[i][1] for i in starts), max))
+
+    def latest(born: float) -> int | None:
+        k = bisect.bisect_right(opens, born) - 1
+        while k >= 0 and born < reach[k]:
+            if born < windows[starts[k]][1]:
+                return starts[k]
+            k -= 1
+        return None
+
+    return latest
+
+
 def assign_procs(
     windows: list[tuple[float, float]], procs: list[dict[str, Any]], slack_s: float = START_SLACK_S
 ) -> list[dict[int, float]]:
@@ -208,20 +231,13 @@ def assign_procs(
     to the latest call that had started, which concurrent_calls already flags as a guess.
     """
     owned: list[dict[int, float]] = [{} for _ in windows]
-    starts = sorted(range(len(windows)), key=lambda i: windows[i][0])
+    latest = _latest_window(windows, slack_s)
     tops = top_levels(procs)
     for proc, top_index in zip(procs, tops):
         top = procs[top_index]
         if is_cordon_cmd(top.get("cmd", "")):
             continue
-        born = top["created"]
-        owner = None
-        for i in starts:
-            start, upper = windows[i]
-            if start - slack_s > born:
-                break
-            if born < upper:
-                owner = i
+        owner = latest(top["created"])
         if owner is not None:
             owned[owner][proc["pid"]] = proc["created"]
     return owned
@@ -328,19 +344,15 @@ def assign_positive(
 ) -> list[dict[int, float]]:
     """Each call owns the trees of its own tool born in its window; other calls own nothing."""
     owned: list[dict[int, float]] = [{} for _ in windows]
-    starts = sorted(range(len(windows)), key=lambda i: windows[i][0])
+    # One search per tool: a call only ever owns its own tool's trees.
+    index_of = {t: [i for i, tt in enumerate(tool_types) if tt == t] for t in set(tool_types)}
+    latest = {t: _latest_window([windows[i] for i in ids], slack_s) for t, ids in index_of.items()}
     for proc, top_index in zip(procs, tops):
         kind, tool = kinds.get(top_index, (OTHER, ""))
-        if kind != TOOL:
+        if kind != TOOL or tool not in latest:
             continue
-        born = procs[top_index]["created"]
-        owner = None
-        for i in starts:
-            start, upper = windows[i]
-            if start - slack_s > born:
-                break
-            if tool_types[i] == tool and born < upper:
-                owner = i
+        found = latest[tool](procs[top_index]["created"])
+        owner = None if found is None else index_of[tool][found]
         if owner is not None:
             owned[owner][proc["pid"]] = proc["created"]
     return owned
@@ -672,7 +684,8 @@ def reduce_run(run_dir: Path, task_id: str | None = None, write: bool = True) ->
                 avg_memory_mb=round(sum(mems) / len(mems), 3) if mems else 0.0,
                 avg_cpu_pct=round(sum(cpus) / len(cpus), 2) if cpus else 0.0,
                 # Per-process maps stay in samples.jsonl; copying them into every call bloats this file.
-                samples=[{k: v for k, v in s.to_dict().items() if k != "kids"} for s in window],
+                # vars(), not to_dict(): asdict() deep-copies every sample's kids map just to drop it.
+                samples=[{k: v for k, v in vars(s).items() if v is not None and k != "kids"} for s in window],
                 call_key=start.call_key,
                 duration_s=round(end.ts - start.ts, 4),
                 n_samples=len(window),
