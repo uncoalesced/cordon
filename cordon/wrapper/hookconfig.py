@@ -18,6 +18,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from cordon.redact import redact
+
 HOOKS_SNAPSHOT_FILENAME = "hooks.json"
 
 # The shell wrapper Claude Code puts around a hook command.
@@ -80,7 +82,7 @@ def collect(cwd: Path | str | None, home: Path | None = None) -> list[dict[str, 
     claude = (Path.home() if home is None else Path(home)) / ".claude"
     settings_files = [("user settings", claude / "settings.json")]
     if cwd:
-        project = Path(cwd) / ".claude"
+        project = Path(cwd).expanduser() / ".claude"
         settings_files += [("project settings", project / "settings.json"), ("local settings", project / "settings.local.json")]
 
     found: list[dict[str, str]] = []
@@ -112,7 +114,8 @@ def write_snapshot(run_dir: Path, cwd: Path | str | None, home: Path | None = No
     if path.exists():
         return path
     try:
-        payload = {"cwd": str(cwd or ""), "hooks": collect(cwd, home)}
+        hooks = [{**h, "command": redact(h["command"])} for h in collect(cwd, home)]
+        payload = {"cwd": redact(str(cwd or "")), "hooks": hooks}
         path.write_text(json.dumps(payload, indent=1), encoding="utf-8")
     except OSError:
         return None

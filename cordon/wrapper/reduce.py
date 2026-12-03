@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from cordon.redact import redact
 from cordon.wrapper.logging_setup import get_logger, log_failure
 from cordon.wrapper.schema import (
     EVENT_TOOL_END,
@@ -19,6 +20,7 @@ from cordon.wrapper.schema import (
     MARKERS_FILENAME,
     PROCS_FILENAME,
     SAMPLES_FILENAME,
+    SCHEMA_VERSION,
     TOOLCALLS_FILENAME,
     JsonlWriter,
     Marker,
@@ -66,6 +68,8 @@ class ReduceResult:
 
     def to_dict(self) -> dict[str, Any]:
         payload = {k: v for k, v in self.__dict__.items() if k != "records"}
+        payload["run_dir"] = redact(self.run_dir)
+        payload["schema_version"] = SCHEMA_VERSION
         payload["empty"] = self.empty
         base = self.active_s or self.span_s
         payload["tool_time_fraction"] = round(self.tool_time_s / base, 4) if base else 0.0
@@ -609,6 +613,12 @@ def reduce_run(run_dir: Path, task_id: str | None = None, write: bool = True) ->
     for marker in markers:
         if marker.event == EVENT_TOOL_START and marker.call_key not in ends and id(marker) not in inferred_starts:
             result.unpaired_by_tool[marker.tool_type] = result.unpaired_by_tool.get(marker.tool_type, 0) + 1
+
+    # Runs recorded before write-time redaction still come out clean.
+    for record in result.records:
+        record.command = redact(record.command)
+    for group in result.process_groups:
+        group["label"] = redact(group["label"])
 
     if write:
         _write_outputs(run_dir, result)

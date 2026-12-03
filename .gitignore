@@ -16,6 +16,7 @@ coverage.xml
 runs/
 *.jsonl
 !docs/data/*.jsonl
+!tests/golden/**/*.jsonl
 
 .vscode/
 *.swp

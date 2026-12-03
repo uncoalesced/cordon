@@ -12,6 +12,7 @@ from cordon.wrapper.schema import (
     EVENT_TOOL_START,
     MARKERS_FILENAME,
     SAMPLES_FILENAME,
+    SCHEMA_VERSION,
     TOOLCALLS_FILENAME,
     JsonlWriter,
     Marker,
@@ -98,3 +99,28 @@ def test_run_span_is_zero_without_enough_samples(tmp_path: Path):
     (run_dir / TOOLCALLS_FILENAME).write_text("", encoding="utf-8")
     (run_dir / SUMMARY_FILENAME).write_text(json.dumps({"task_id": "sparse"}), encoding="utf-8")
     assert load_run(run_dir).span_s == 0.0
+
+
+def test_new_summaries_carry_the_run_format_version(tmp_path: Path):
+    run_dir = _build_run(tmp_path / "sess")
+    written = json.loads((run_dir / SUMMARY_FILENAME).read_text(encoding="utf-8"))
+    assert written["schema_version"] == SCHEMA_VERSION == 2
+    run = load_run(run_dir)
+    assert run.summary["schema_version"] == 2
+    assert run.toolcalls[0].schema_version == 2
+
+
+def test_summaries_and_records_without_a_version_are_format_1(tmp_path: Path):
+    run_dir = _build_run(tmp_path / "sess")
+    summary = json.loads((run_dir / SUMMARY_FILENAME).read_text(encoding="utf-8"))
+    del summary["schema_version"]
+    (run_dir / SUMMARY_FILENAME).write_text(json.dumps(summary), encoding="utf-8")
+    rows = [json.loads(line) for line in (run_dir / TOOLCALLS_FILENAME).read_text(encoding="utf-8").splitlines()]
+    for row in rows:
+        del row["schema_version"]
+    (run_dir / TOOLCALLS_FILENAME).write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+
+    run = load_run(run_dir)
+    assert run.summary["schema_version"] == 1
+    assert run.summary["n_toolcalls"] == 1
+    assert run.toolcalls[0].schema_version == 1

@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from cordon import host
+from cordon.redact import redact
 from cordon.wrapper.logging_setup import get_logger, log_failure
 from cordon.wrapper.schema import (
     DEFAULT_INTERVAL_S,
@@ -359,7 +360,7 @@ class TreeSampler:
                             "ppid": proc.ppid(),
                             "created": round(created, 3),
                             "name": proc.name(),
-                            "cmd": " ".join(cmd)[:300],
+                            "cmd": redact(" ".join(cmd))[:300],
                         }
                     )
         except psutil.Error as exc:

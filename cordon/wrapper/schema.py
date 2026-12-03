@@ -12,7 +12,11 @@ from typing import Any
 
 from cordon.wrapper.logging_setup import get_logger, log_failure
 
-SCHEMA_VERSION = 1
+# Run-format version, written into summary.json and every toolcalls.jsonl record.
+# 1: v1 runs (no version field; readers treat a missing one as 1).
+# 2: command text (tool input, process cmdlines, hook commands, origin) is redacted at write time
+#    with cordon.redact, and summary.json carries schema_version.
+SCHEMA_VERSION = 2
 
 EVENT_SESSION_START = "session_start"
 EVENT_SESSION_END = "session_end"
@@ -157,7 +161,7 @@ class ToolCallRecord:
             n_samples=int(raw.get("n_samples", 0)),
             exit_status=str(raw.get("exit_status", "")),
             hook_overhead_ms=float(raw.get("hook_overhead_ms", 0.0)),
-            schema_version=int(raw.get("schema_version", SCHEMA_VERSION)),
+            schema_version=int(raw.get("schema_version", 1)),
             pre_call_mb=float(raw.get("pre_call_mb", 0.0)),
             delta_peak_mb=float(raw.get("delta_peak_mb", 0.0)),
             pre_call_cpu_pct=float(raw.get("pre_call_cpu_pct", 0.0)),

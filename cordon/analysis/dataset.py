@@ -67,7 +67,10 @@ def load_run(run_dir: Path) -> Run | None:
     if summary_path.exists():
         try:
             summary = json.loads(summary_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+            # Summaries written before the run format was versioned are format 1.
+            summary.setdefault("schema_version", 1)
+        except (OSError, ValueError, AttributeError):
+            summary = {}
             log_failure(log, "unreadable run summary, continuing without it", path=str(summary_path))
 
     task_id = str(summary.get("task_id") or (toolcalls[0].task_id if toolcalls else run_dir.name))
