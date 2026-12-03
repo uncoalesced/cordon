@@ -113,7 +113,7 @@ host, which a child `claude -p` cannot use. (2) With CLAUDE*/ANTHROPIC* env remo
 `Login expired · Run /login to sign in again`. Signing in is the user's action. Fallback: the
 binary-derived payload fixture (G1, G3). Scratch repo with Cordon hooks (command transport, this
 worktree's code) plus a raw-payload dump hook:
-`%TEMP%\claude\d7893cec4246344d\1876cb4c-e6f4-4559-9a5e-53b5d709d7a0\scratchpad\cm1`. To rerun after `/login`:
+`<scratchpad>\cm1`, a temp folder outside the repo. To rerun after `/login`:
 ```
 $env:PYTHONPATH="<worktree>"; $env:CORDON_RUN_ROOT="<scratchpad>\runs"; $env:CLAUDE_CODE_EXPERIMENTAL_CODE_MODE="1"
 cd <scratchpad>\cm1; claude -p "Use your REPL tool once: in a single REPL call, run 'git log --oneline' and 'git status --short' through the shell helper, and read one.txt and two.txt, in parallel where you can. Then reply with one line summarising. Do not edit files." --allowedTools "REPL,Bash,Read,Glob,Grep" --max-turns 6
