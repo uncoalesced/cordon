@@ -164,5 +164,7 @@ def test_golden_run_holds_nothing_personal(case: str):
         text = path.read_text(encoding="utf-8")
         assert redact(text) == text, f"{path.name}: redactor still finds a home path, secret or email"
         lowered = text.lower()
-        assert not [w for w in words if w in lowered], f"{path.name}: holds this machine's user or host name"
+        # Whole tokens only: CI hostnames carry random hex parts that occur inside call ids and hashes.
+        hits = [w for w in words if re.search(rf"(?<![a-z0-9]){re.escape(w)}(?![a-z0-9])", lowered)]
+        assert not hits, f"{path.name}: holds this machine's user or host name"
         assert not _UNIX_HOME.findall(text), f"{path.name}: unix home path"
