@@ -285,7 +285,8 @@ def read_jsonl(path: Path, quiet: bool = False) -> Iterator[dict[str, Any]]:
         if not quiet:
             log.warning("jsonl file missing, yielding nothing | path=%s", path)
         return
-    with path.open("r", encoding="utf-8") as handle:
+    # errors="replace": one undecodable byte in a line must not stop the whole file from loading.
+    with path.open("r", encoding="utf-8", errors="replace") as handle:
         for lineno, line in enumerate(handle, start=1):
             line = line.strip()
             if not line:
