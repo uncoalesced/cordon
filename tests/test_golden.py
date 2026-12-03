@@ -70,6 +70,17 @@ def write_expected(case_dir: Path, summary: dict[str, Any], rows: list[dict[str,
     (case_dir / EXPECTED_TOOLCALLS).write_text(rows_text, encoding="utf-8", newline="\n")
 
 
+def approx_tree(value: Any) -> Any:
+    """Floats may move one rounding step: Python 3.12 made float sum() compensated, 3.11 is not."""
+    if isinstance(value, float):
+        return pytest.approx(value, abs=0.011)
+    if isinstance(value, dict):
+        return {k: approx_tree(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [approx_tree(v) for v in value]
+    return value
+
+
 def test_there_are_golden_runs():
     assert len(CASES) >= 8
 
@@ -82,10 +93,10 @@ def test_golden_run_reduces_to_the_stored_output(case: str, tmp_path: Path):
         write_expected(case_dir, summary, rows)
     expected_summary = json.loads((case_dir / EXPECTED_SUMMARY).read_text(encoding="utf-8"))
     expected_rows = json.loads((case_dir / EXPECTED_TOOLCALLS).read_text(encoding="utf-8"))
-    assert summary == expected_summary
+    assert summary == approx_tree(expected_summary)
     assert len(rows) == len(expected_rows)
     for row, expected in zip(rows, expected_rows):
-        assert row == expected, f"{case}: call {expected['call_key']} differs"
+        assert row == approx_tree(expected), f"{case}: call {expected['call_key']} differs"
 
 
 def test_the_oracle_notices_a_reducer_change(tmp_path: Path):
