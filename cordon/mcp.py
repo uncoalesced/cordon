@@ -249,6 +249,8 @@ def _authorize(action: int, *_: Any) -> int:
 def _json_cell(value: Any) -> Any:
     if isinstance(value, bytes):
         return value.hex()
+    if isinstance(value, str):
+        return redact(value)  # second line of defense for any function that yields a path
     if isinstance(value, float) and not math.isfinite(value):
         return None
     return value

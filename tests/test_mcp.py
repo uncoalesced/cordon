@@ -7,6 +7,7 @@ import io
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -322,6 +323,13 @@ def test_injection_style_queries_cannot_return_raw_secrets(root: Path, tmp_path:
     hexed = FAKE_TOKEN.encode().hex().upper()
     assert FAKE_TOKEN not in blob and FAKE_USER not in blob and hexed not in blob
     assert "<redacted>" in blob and "~" in blob
+
+
+@pytest.mark.parametrize("sql", ["SELECT * FROM pragma_database_list", "SELECT name FROM pragma_table_list"])
+def test_pragma_table_functions_cannot_reveal_the_export_path(root: Path, sql: str):
+    result = call_tool(root, "query", sql=sql)
+    assert result["isError"] is True and "not authorized" in result["content"][0]["text"]
+    assert str(Path.home()) not in json.dumps(result) and tempfile.gettempdir() not in json.dumps(result)
 
 
 def test_stdio_subprocess_round_trip(root: Path):

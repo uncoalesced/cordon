@@ -73,8 +73,10 @@ is built, so the export file's bytes contain neither the token nor the user name
 `group_concat`, `hex(command)`/`unicode(substr(...))`, `LIKE '%ghp_%'` and `sqlite_master` were run,
 plus `top_calls` and `session_summary`, whose process group labels are scrubbed too. The serialized
 replies contain neither the token, its hex form, nor the user name. `<redacted>` and `~` do appear.
+`pragma_database_list` and `pragma_table_list`, which would expose the export's temp path, fail with
+"not authorized" (they reach the authorizer as PRAGMA). Every string cell also goes through `redact`.
 
 ## G6 Suite and lint
 CHECK: `.venv\Scripts\python.exe -m pytest -q`; `ruff check .`; `ruff format --check .`
-EVIDENCE: 720 passed, 5 skipped (test_mcp.py: 27 passed), total coverage 91%, cordon/mcp.py 94%.
-`All checks passed!`, `86 files already formatted`. test_doctor passed on this box.
+EVIDENCE: 722 passed, 5 skipped (test_mcp.py: 29 passed), total coverage 91%, cordon/mcp.py 94%.
+`All checks passed!`, `87 files already formatted`. test_doctor passed on this box.
