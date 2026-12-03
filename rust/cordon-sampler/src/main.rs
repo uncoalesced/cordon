@@ -13,6 +13,9 @@
 //! is kept, which also stops Windows from recycling that pid while it is cached.
 //! Other OSes exit 2 and Python keeps sampling with psutil.
 
+// Off Windows only the stub `run` is built; the shared tree/JSON code is still compiled and tested.
+#![cfg_attr(not(windows), allow(dead_code, unused_imports))]
+
 use std::collections::{HashMap, HashSet};
 use std::io::{self, BufRead, Write};
 

@@ -39,7 +39,9 @@ ABANDON: not needed. The largest golden run takes 89.5 ms after G1, far under th
 ## G3 cordon-sampler crate
 CHECK: `cd rust && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked`
 EXPECT: clean, all pass
-EVIDENCE: fmt-ok. Clippy reported no diagnostics. cordon-hook passed 8 tests and cordon-sampler
+EVIDENCE: fmt-ok. Clippy reported no diagnostics with `--target x86_64-pc-windows-msvc`,
+`x86_64-unknown-linux-gnu` and `aarch64-apple-darwin` (check only, no cross-link). Off Windows only
+the stub `run` is used, so dead code is allowed there. cordon-hook passed 8 tests and cordon-sampler
 passed 4: tree walk with the psutil recycled-ppid guard, ppid cycle, name/cmd once per new kid, and
 a live Windows read of the test process and its child.
 
@@ -82,6 +84,14 @@ CPU is this thread's `thread_time` plus the Rust child's CPU.
 | python (median of rounds) | 12.74 | 15.22 | 16.09 | 3.219 |
 | rust (median of rounds) | 1.19 | 1.49 | 1.17 | 0.234 |
 
+Churn, the shape of real tool calls: the root ran `cmd /c exit` back to back for 6 s and spawned
+361 children. The test sampled every 20 ms for 308 ticks, and 254 of those ticks saw a live kid.
+Rust p50 was 0.68 ms and p95 0.97 ms. The binary's handle count went 342 / 348 / 337
+(first / max / last), so it stayed flat: an exited process leaves EnumProcesses, and its cached
+handle is closed on the next tick. After the churn the sample held only the root (n_procs 1, no
+kids), which matches psutil. `test_short_lived_kids_neither_leak_handles_nor_linger` asserts all of
+this.
+
 Rust is 11-13x faster per tick at p50 and uses 12-14x less CPU. At the default 250 ms interval, that
 cuts the sampler's cost from about 5% of a core to 0.4% per session. A fresh-venv wheel install
 logged `mean_tick_ms=0.76` from `run_sampler`.
@@ -108,7 +118,7 @@ wherever it shows up in a tree. No golden run contains that string.
 ## G7 wired in with psutil fallback
 CHECK: `pytest tests/test_sampler_native.py tests/test_sampler.py`
 EXPECT: all pass
-EVIDENCE: 53 passed.
+EVIDENCE: 54 passed.
 - On Windows, `run_sampler` uses `NativeTreeSampler` when `native_sampler_path()` finds the binary:
   `$CORDON_SAMPLER_BIN`, then beside `sys.executable` (the wheel's Scripts), then PATH.
 - If the binary is missing, fails to start, exits, or sends a bad line, the sampler logs it and
@@ -121,8 +131,8 @@ EVIDENCE: 53 passed.
 ## G8 full suite, lint
 CHECK: `.venv\Scripts\python.exe -m pytest -q`; `ruff check .`; `ruff format --check .`
 EXPECT: all pass, clean
-EVIDENCE: `705 passed, 2 skipped`, total coverage 91%. The test_doctor tests passed on this machine.
-Ruff printed `All checks passed!` and `86 files already formatted`.
+EVIDENCE: `706 passed, 2 skipped`, total coverage 91%. The test_doctor tests passed on this machine.
+Ruff printed `All checks passed!` and `87 files already formatted`.
 
 ## G9 CI
 CHECK: `.github/workflows/ci.yml` job `rust-hook` (ubuntu/macos/windows). Its workspace-wide cargo

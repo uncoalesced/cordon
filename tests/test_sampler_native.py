@@ -110,6 +110,39 @@ def test_native_sample_matches_psutil(child_tree, tmp_path: Path):
 
 
 @needs_binary
+def test_short_lived_kids_neither_leak_handles_nor_linger():
+    """Tool shells exit seconds after they start. The binary holds a handle per cached process,
+    so an exited one must leave the cache (no zombie pinned, no dead pid kept in kids)."""
+    import psutil
+
+    churn = (
+        "import subprocess,sys,time\nn=0\nt=time.time()\n"
+        "while time.time()-t<3: subprocess.run(['cmd','/c','exit']); n+=1\n"
+        "print(n, flush=True)\ntime.sleep(60)\n"
+    )
+    root = subprocess.Popen([getattr(sys, "_base_executable", sys.executable), "-c", churn], stdout=subprocess.PIPE)
+    sampler = NativeTreeSampler(str(_built()), root.pid, kids_since=time.time() - 5)
+    try:
+        sampler.sample_once()
+        handles = [psutil.Process(sampler._native.pid).num_handles()]
+        deadline = time.time() + 3.5  # the root churns for 3 s
+        while time.time() < deadline:
+            sampler.sample_once()
+            handles.append(psutil.Process(sampler._native.pid).num_handles())
+            time.sleep(0.02)
+        spawned = int(root.stdout.readline())
+        last = sampler.sample_once()
+        assert sampler._native is not None
+    finally:
+        sampler.close()
+        root.kill()
+        root.wait()
+    assert spawned > 20
+    assert max(handles) - handles[0] < 20  # flat, not one per exited child
+    assert last.n_procs == 1 and last.kids is None  # only the (sleeping) root is left
+
+
+@needs_binary
 def test_run_sampler_uses_the_binary(monkeypatch, child_tree, tmp_path: Path):
     monkeypatch.setenv(sampler_module.ENV_SAMPLER_BIN, str(_built()))
     started = []
