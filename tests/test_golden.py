@@ -153,7 +153,8 @@ def _identity_words() -> set[str]:
     """This machine's user and host names, as they could appear in a fixture."""
     names = {os.environ.get(k, "") for k in ("USERNAME", "USER", "COMPUTERNAME", "HOSTNAME")}
     names |= {Path.home().name, socket.gethostname()}
-    return {w.lower() for n in names for w in re.split(r"[\s._-]+", n) if len(w) >= 3}
+    # All-digit parts (CI hostnames like Mac-4339...) also occur as sample numbers; they identify no one.
+    return {w.lower() for n in names for w in re.split(r"[\s._-]+", n) if len(w) >= 3 and not w.isdigit()}
 
 
 @pytest.mark.parametrize("case", CASES)
