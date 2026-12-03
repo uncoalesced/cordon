@@ -56,7 +56,9 @@ Baseline 2026-10-27 (origin/main f30002c): 492 passed, 2 skipped, coverage 92%. 
 - [ ] G10 wheel builds, `uvx --from dist/*.whl cordon --version`, release workflow on tag
 - [ ] G11 Claude Code plugin installs from local marketplace; report.md written; /cordon:report works
 - [ ] G12 `cordon install --client all --dry-run` covers claude-code, codex, gemini, cursor, hermes, opencode, vscode
-- [ ] G13 MCP server with code-mode query tool
+- [x] G13 MCP server with code-mode query tool
+  CHECK: pytest tests/test_mcp.py
+  EVIDENCE: 2026-12-03 27 passed; transcript, rejections and redaction checks in gates/L5-mcp.md
 - [ ] G14 Parentheses case study + sanitized example bundle, numbers regenerated
 - [ ] G15 README restructured, privacy/terms, SECURITY/CONTRIBUTING, CHANGELOG current
 - [ ] G16 all CI jobs green on PR
