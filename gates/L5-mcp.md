@@ -76,7 +76,26 @@ replies contain neither the token, its hex form, nor the user name. `<redacted>`
 `pragma_database_list` and `pragma_table_list`, which would expose the export's temp path, fail with
 "not authorized" (they reach the authorizer as PRAGMA). Every string cell also goes through `redact`.
 
-## G6 Suite and lint
+## G6 A real run root (78 sessions with calls, 10,365 calls)
+CHECK: all four tools against a private run root, with only counts and timings recorded here.
+`pytest tests/test_mcp.py -k "surrogates or cached"`
+EVIDENCE: before the fix, `query` failed with -32603 UnicodeEncodeError. The traceback showed sqlite3
+could not encode a lone surrogate (U+DC8D) in a recorded command, which came from undecodable bytes
+escaped in the agent's JSON. Fixes:
+- `_clean`: every string leaving `cordon/mcp.py` is redacted and made valid UTF-8, with `?` in place
+  of anything unencodable.
+- `read_jsonl` opens with `errors="replace"`, so a raw invalid byte no longer stops a whole file from
+  loading.
+- A regression test covers a run with both a lone surrogate and raw invalid bytes, through all four
+  tools.
+
+Parsing that root takes about 3 s, so sessions and the SQLite export are now cached, keyed on the name,
+mtime and size of every run file (a 0.04 s stat walk). A changed run triggers a rebuild, and a test
+covers that. Timings: first `query` 3.19 s, then `query`, `list_sessions`, `session_summary` and
+`top_calls` (cpu, memory, wall) each 0.03-0.04 s, all with `isError: false`. The coordinator's stdio
+repro now returns `[[10365]]`.
+
+## G7 Suite and lint
 CHECK: `.venv\Scripts\python.exe -m pytest -q`; `ruff check .`; `ruff format --check .`
-EVIDENCE: 722 passed, 5 skipped (test_mcp.py: 29 passed), total coverage 91%, cordon/mcp.py 94%.
+EVIDENCE: 724 passed, 5 skipped (test_mcp.py: 31 passed), total coverage 91%, cordon/mcp.py 95%.
 `All checks passed!`, `87 files already formatted`. test_doctor passed on this box.

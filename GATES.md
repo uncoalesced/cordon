@@ -58,7 +58,7 @@ Baseline 2026-10-27 (origin/main f30002c): 492 passed, 2 skipped, coverage 92%. 
 - [ ] G12 `cordon install --client all --dry-run` covers claude-code, codex, gemini, cursor, hermes, opencode, vscode
 - [x] G13 MCP server with code-mode query tool
   CHECK: pytest tests/test_mcp.py
-  EVIDENCE: 2026-12-03 29 passed; transcript, rejections and redaction checks in gates/L5-mcp.md
+  EVIDENCE: 2026-12-03 31 passed; transcript, rejections and redaction checks in gates/L5-mcp.md
 - [ ] G14 Parentheses case study + sanitized example bundle, numbers regenerated
 - [ ] G15 README restructured, privacy/terms, SECURITY/CONTRIBUTING, CHANGELOG current
 - [ ] G16 all CI jobs green on PR

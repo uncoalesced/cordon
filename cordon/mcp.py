@@ -9,6 +9,7 @@ snippets can chain calls. Command text only ever leaves through cordon.redact.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import math
 import re
@@ -48,9 +49,15 @@ class ToolError(Exception):
 # ---- loading runs -------------------------------------------------------------------------------
 
 
+def _clean(text: str) -> str:
+    """Redacted, and valid UTF-8: recorded commands can carry lone surrogates (undecodable bytes
+    escaped by the agent's JSON), which sqlite3 and the UTF-8 stdout cannot encode."""
+    return redact(text).encode("utf-8", "replace").decode("utf-8")
+
+
 def _scrub(value: Any) -> Any:
     if isinstance(value, str):
-        return redact(value)
+        return _clean(value)
     if isinstance(value, dict):
         return {k: _scrub(v) for k, v in value.items()}
     if isinstance(value, list):
@@ -76,21 +83,25 @@ def _added_cpu(c: ToolCallRecord) -> float:
 
 
 def _call_row(session_id: str, c: ToolCallRecord) -> dict[str, Any]:
-    return {
-        "session_id": session_id,
-        "call_key": c.call_key,
-        "tool_type": c.tool_type,
-        "command": redact(c.command)[:500],
-        "start_ts": c.start_ts,
-        "end_ts": c.end_ts,
-        "wall_s": round(c.duration_s, 3),
-        "added_mb": round(_added_mb(c), 1),
-        "added_cpu_pct": round(_added_cpu(c), 1),
-        "cpu_s": round(_added_cpu(c) / 100.0 * c.duration_s, 2),
-        "exit_status": c.exit_status,
-        "attribution": c.attribution,
-        "parent_call": c.parent_call or None,
-    }
+    row = _scrub(
+        {
+            "session_id": session_id,
+            "call_key": c.call_key,
+            "tool_type": c.tool_type,
+            "command": c.command,
+            "start_ts": c.start_ts,
+            "end_ts": c.end_ts,
+            "wall_s": round(c.duration_s, 3),
+            "added_mb": round(_added_mb(c), 1),
+            "added_cpu_pct": round(_added_cpu(c), 1),
+            "cpu_s": round(_added_cpu(c) / 100.0 * c.duration_s, 2),
+            "exit_status": c.exit_status,
+            "attribution": c.attribution,
+            "parent_call": c.parent_call or None,
+        }
+    )
+    row["command"] = row["command"][:500]
+    return row
 
 
 def _agent(run_dir: Path) -> str | None:
@@ -102,13 +113,55 @@ def _agent(run_dir: Path) -> str | None:
     return match.group(1).lower() if match else None
 
 
+_RUN_FILES = (TOOLCALLS_FILENAME, SUMMARY_FILENAME, MARKERS_FILENAME, ORIGIN_FILENAME)
+_cache: dict[str, Any] = {}  # sig, sessions, export: cleared whenever the run files change
+_cache_dir: dict[str, Any] = {}  # tmp (the export dir, lives as long as the server), n
+
+
+def _signature(root: Path) -> tuple[Any, ...]:
+    """Name, mtime and size of every file the loader reads: a cheap stat walk that changes
+    whenever a run is reduced, finalized or appended to."""
+    stamps = []
+    for run_dir in sorted(root.iterdir()) if root.is_dir() else ():
+        for name in _RUN_FILES:
+            try:
+                st = (run_dir / name).stat()
+            except OSError:
+                continue
+            stamps.append((run_dir.name, name, st.st_mtime_ns, st.st_size))
+    return (str(root), *stamps)
+
+
 def load_sessions(root: Path) -> list[dict[str, Any]]:
     """Reduced runs under root, oldest first. Each: id, agent, times, totals, summary, call rows.
-
-    shortcut: re-reads every run on each tool call; cache by file mtimes if run roots get large.
-    """
-    sessions = []
+    Parsed once per change of the run files (a real root of ~140 runs takes ~3 s to parse)."""
     root = Path(root)
+    sig = _signature(root)
+    if _cache.get("sig") != sig:
+        if "export" in _cache:
+            with contextlib.suppress(OSError):
+                _cache["export"].unlink()
+        _cache.clear()
+        _cache.update(sig=sig, sessions=_read_sessions(root))
+    return _cache["sessions"]
+
+
+def _export_path(root: Path) -> Path:
+    """The SQLite export for the current run files, rebuilt only when they change. Each build gets
+    a new file name, so a rebuild never touches a file a reader may still hold open (Windows)."""
+    sessions = load_sessions(root)
+    if "export" not in _cache:
+        if "tmp" not in _cache_dir:
+            _cache_dir["tmp"] = tempfile.TemporaryDirectory(prefix="cordon-mcp-", ignore_cleanup_errors=True)
+        _cache_dir["n"] = _cache_dir.get("n", 0) + 1
+        path = Path(_cache_dir["tmp"].name) / f"runs-{_cache_dir['n']}.sqlite"
+        export_db(root, path, sessions)
+        _cache["export"] = path
+    return _cache["export"]
+
+
+def _read_sessions(root: Path) -> list[dict[str, Any]]:
+    sessions = []
     if not root.is_dir():
         return []
     for run_dir in root.iterdir():
@@ -139,7 +192,7 @@ def load_sessions(root: Path) -> list[dict[str, Any]]:
                 "tool_time_s": round(float(summary.get("tool_time_s") or sum(c.duration_s for c in calls)), 3),
                 "cpu_s": round(sum(_added_cpu(c) / 100.0 * c.duration_s for c in counted), 1),
                 "peak_added_mb": round(max((_added_mb(c) for c in counted), default=0.0), 1),
-                "attribution_mode": str(summary.get("attribution_mode", "")),
+                "attribution_mode": _clean(str(summary.get("attribution_mode", ""))),
                 "summary": summary,
                 "calls": rows,
             }
@@ -221,13 +274,14 @@ _CALL_COLUMNS = tuple(_call_row("", ToolCallRecord("", "", "", 0.0, 0.0, 0.0, 0.
 _ALLOWED_ACTIONS = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
 
 
-def export_db(root: Path, path: Path) -> None:
+def export_db(root: Path, path: Path, sessions: list[dict[str, Any]] | None = None) -> None:
     """Write sessions and calls tables. Only redacted command text goes in."""
+    sessions = load_sessions(root) if sessions is None else sessions
     conn = sqlite3.connect(path)
     try:
         conn.execute(f"CREATE TABLE sessions ({', '.join(_SESSION_COLUMNS)})")
         conn.execute(f"CREATE TABLE calls ({', '.join(_CALL_COLUMNS)})")
-        for s in load_sessions(root):
+        for s in sessions:
             conn.execute(
                 f"INSERT INTO sessions VALUES ({', '.join('?' * len(_SESSION_COLUMNS))})", [s[k] for k in _SESSION_COLUMNS]
             )
@@ -250,7 +304,7 @@ def _json_cell(value: Any) -> Any:
     if isinstance(value, bytes):
         return value.hex()
     if isinstance(value, str):
-        return redact(value)  # second line of defense for any function that yields a path
+        return _clean(value)  # second line of defense for any function that yields a path
     if isinstance(value, float) and not math.isfinite(value):
         return None
     return value
@@ -267,23 +321,21 @@ def check_sql(sql: Any) -> str:
 
 def tool_query(root: Path, args: dict[str, Any]) -> dict[str, Any]:
     sql = check_sql(args.get("sql"))
-    with tempfile.TemporaryDirectory(prefix="cordon-mcp-", ignore_cleanup_errors=True) as tmp:
-        path = Path(tmp) / "runs.sqlite"
-        export_db(root, path)
-        conn = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)
+    path = _export_path(root)
+    conn = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)
+    try:
+        conn.set_authorizer(_authorize)
+        deadline = time.monotonic() + QUERY_TIMEOUT_S
+        conn.set_progress_handler(lambda: int(time.monotonic() > deadline), 10_000)
         try:
-            conn.set_authorizer(_authorize)
-            deadline = time.monotonic() + QUERY_TIMEOUT_S
-            conn.set_progress_handler(lambda: int(time.monotonic() > deadline), 10_000)
-            try:
-                # sqlite3 itself refuses a second statement ("You can only execute one statement at a time").
-                cursor = conn.execute(sql)
-                rows = cursor.fetchmany(ROW_CAP + 1)
-            except (sqlite3.Error, sqlite3.Warning) as exc:
-                raise ToolError(f"query rejected: {exc}") from exc
-            columns = [d[0] for d in cursor.description or ()]
-        finally:
-            conn.close()
+            # sqlite3 itself refuses a second statement ("You can only execute one statement at a time").
+            cursor = conn.execute(sql)
+            rows = cursor.fetchmany(ROW_CAP + 1)
+        except (sqlite3.Error, sqlite3.Warning) as exc:
+            raise ToolError(f"query rejected: {exc}") from exc
+        columns = [d[0] for d in cursor.description or ()]
+    finally:
+        conn.close()
     return {
         "columns": columns,
         "rows": [[_json_cell(v) for v in row] for row in rows[:ROW_CAP]],

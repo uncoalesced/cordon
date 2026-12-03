@@ -325,6 +325,45 @@ def test_injection_style_queries_cannot_return_raw_secrets(root: Path, tmp_path:
     assert "<redacted>" in blob and "~" in blob
 
 
+def test_cached_export_is_rebuilt_when_a_run_changes(root: Path):
+    count = "SELECT count(*) FROM calls"
+    assert call_tool(root, "query", sql=count)["structuredContent"]["rows"] == [[5]]
+    first = mcp._cache["export"]
+    assert call_tool(root, "query", sql=count)["structuredContent"]["rows"] == [[5]]
+    assert mcp._cache["export"] == first  # unchanged runs: same export, no rebuild
+    t = 1_790_000_000.0
+    _write_run(root, "sess-new", t + 5000, [_call("sess-new", "toolu_x", "Read", "a.md", t + 5001, 0.1, 0.0, 0.0)])
+    assert call_tool(root, "query", sql=count)["structuredContent"]["rows"] == [[6]]
+    assert mcp._cache["export"] != first and not first.exists()
+
+
+def test_lone_surrogates_and_invalid_bytes_do_not_break_any_tool(tmp_path: Path):
+    root = tmp_path / "runs"
+    t = 1_790_000_000.0
+    _write_run(root, "sess-odd", t, [_call("sess-odd", "toolu_1", "Bash", "cat caf\udc8d.txt", t + 1, 1.0, 5.0, 5.0)])
+    # A second call line with a raw byte that is not UTF-8 at all.
+    raw = json.dumps(_call("sess-odd", "toolu_2", "Bash", "echo XX", t + 3, 1.0, 1.0, 1.0)).encode().replace(b"XX", b"\xff\xfe")
+    with (root / "sess-odd" / "toolcalls.jsonl").open("ab") as handle:
+        handle.write(raw + b"\n")
+    replies = rpc(
+        root,
+        [
+            {"jsonrpc": "2.0", "id": i, "method": "tools/call", "params": {"name": name, "arguments": args}}
+            for i, (name, args) in enumerate(
+                [
+                    ("list_sessions", {}),
+                    ("session_summary", {"session_id": "sess-odd"}),
+                    ("top_calls", {"by": "wall"}),
+                    ("query", {"sql": "SELECT command FROM calls ORDER BY start_ts"}),
+                ]
+            )
+        ],
+    )
+    assert all(r["result"]["isError"] is False for r in replies), replies
+    commands = [row[0] for row in replies[3]["result"]["structuredContent"]["rows"]]
+    assert commands[0] == "cat caf?.txt" and commands[1].startswith("echo ")
+
+
 @pytest.mark.parametrize("sql", ["SELECT * FROM pragma_database_list", "SELECT name FROM pragma_table_list"])
 def test_pragma_table_functions_cannot_reveal_the_export_path(root: Path, sql: str):
     result = call_tool(root, "query", sql=sql)
