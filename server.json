@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.uncoalesced/cordon",
+  "title": "Cordon",
+  "description": "Read-only MCP server over Cordon's per-tool-call memory and CPU records for coding agent sessions.",
+  "repository": { "url": "https://github.com/uncoalesced/cordon", "source": "github" },
+  "version": "2.0.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "cordon-cli",
+      "version": "2.0.0",
+      "runtimeHint": "uvx",
+      "packageArguments": [{ "type": "positional", "value": "mcp" }],
+      "transport": { "type": "stdio" }
+    }
+  ]
+}

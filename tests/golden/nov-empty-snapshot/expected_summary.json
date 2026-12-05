@@ -1,0 +1,28 @@
+{
+ "active_s": 6.918,
+ "attribution_mode": "window",
+ "bad_markers": 0,
+ "empty": true,
+ "empty_windows": 0,
+ "hooks_from": "session snapshot",
+ "n_samples": 28,
+ "n_toolcalls": 0,
+ "orphan_ends": 0,
+ "partial_samples": 2,
+ "process_groups": [
+  {
+   "cpu_s": 8.8,
+   "kind": "other",
+   "label": "cmd claude",
+   "peak_mb": 516.0,
+   "procs": 21
+  }
+ ],
+ "schema_version": 2,
+ "span_s": 6.755,
+ "task_id": "1db11c5e-be31-4933-bb1a-17c31e224f94",
+ "tool_time_fraction": 0.0,
+ "tool_time_s": 0.0,
+ "unpaired_by_tool": {},
+ "unpaired_starts": 0
+}

@@ -1,0 +1,122 @@
+{
+ "active_s": 569.114,
+ "attribution_mode": "positive",
+ "bad_markers": 0,
+ "empty": false,
+ "empty_windows": 0,
+ "hooks_from": "session snapshot",
+ "n_samples": 2476,
+ "n_toolcalls": 18,
+ "orphan_ends": 0,
+ "partial_samples": 189,
+ "process_groups": [
+  {
+   "cpu_s": 63.8,
+   "kind": "hook",
+   "label": "plugin 830: 16 hooks sharing one launcher",
+   "peak_mb": 1168.5,
+   "procs": 1421
+  },
+  {
+   "cpu_s": 7.1,
+   "kind": "hook",
+   "label": "plugin 830: 7 hooks sharing one launcher",
+   "peak_mb": 798.3,
+   "procs": 68
+  },
+  {
+   "cpu_s": 6.4,
+   "kind": "other",
+   "label": "cmd npx",
+   "peak_mb": 600.1,
+   "procs": 11
+  },
+  {
+   "cpu_s": 6.1,
+   "kind": "other",
+   "label": "Grep tool, no call",
+   "peak_mb": 135.0,
+   "procs": 2
+  },
+  {
+   "cpu_s": 1.3,
+   "kind": "background",
+   "label": "953988j48|4444-jj094|4444_jj094|1656-v3",
+   "peak_mb": 69.5,
+   "procs": 2
+  },
+  {
+   "cpu_s": 1.2,
+   "kind": "other",
+   "label": "bash echo",
+   "peak_mb": 40.9,
+   "procs": 14
+  },
+  {
+   "cpu_s": 0.5,
+   "kind": "hook",
+   "label": "8714 j6j9079j: 8q8 hook (90q91q9j31)",
+   "peak_mb": 31.3,
+   "procs": 13
+  },
+  {
+   "cpu_s": 0.3,
+   "kind": "other",
+   "label": "git",
+   "peak_mb": 44.5,
+   "procs": 22
+  },
+  {
+   "cpu_s": 0.2,
+   "kind": "hook",
+   "label": "8714 j6j9079j: 83q98j6j-jjq2-hook (0561)",
+   "peak_mb": 40.7,
+   "procs": 4
+  },
+  {
+   "cpu_s": 0.2,
+   "kind": "other",
+   "label": "87586408",
+   "peak_mb": 37.9,
+   "procs": 4
+  },
+  {
+   "cpu_s": 0.1,
+   "kind": "hook",
+   "label": "plugin 5j20200: 5j20200-019j-8347658 (63qqj84043030115)",
+   "peak_mb": 79.9,
+   "procs": 7
+  },
+  {
+   "cpu_s": 0.1,
+   "kind": "hook",
+   "label": "810",
+   "peak_mb": 30.9,
+   "procs": 4
+  },
+  {
+   "cpu_s": 0.0,
+   "kind": "other",
+   "label": "589459q",
+   "peak_mb": 17.5,
+   "procs": 2
+  },
+  {
+   "cpu_s": 0.0,
+   "kind": "other",
+   "label": "j7372",
+   "peak_mb": 6.8,
+   "procs": 1
+  }
+ ],
+ "schema_version": 2,
+ "span_s": 618.808,
+ "task_id": "20a64cd6-e78d-48fc-a3ac-2f0b8c18ebe3",
+ "tool_time_fraction": 0.0763,
+ "tool_time_s": 43.417,
+ "unpaired_by_tool": {
+  "Bash": 1,
+  "Write": 1
+ },
+ "unpaired_starts": 2
+}

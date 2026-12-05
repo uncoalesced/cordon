@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from features.wrapper import agents
+from cordon.wrapper import agents
 
 COMMAND = '"cordon.exe" hook'
 
@@ -83,19 +83,23 @@ def test_merge_hermes_preserves_unrelated_top_level_keys():
 def test_ensure_codex_feature_flag_appends_a_new_table_when_absent():
     rendered = agents.ensure_codex_feature_flag("")
     assert "[features]" in rendered
-    assert "codex_hooks = true" in rendered
+    assert "\nhooks = true" in rendered
 
 
 def test_ensure_codex_feature_flag_inserts_into_an_existing_table():
     rendered = agents.ensure_codex_feature_flag("[features]\nother_flag = true\n")
-    assert "codex_hooks = true" in rendered
+    assert "\nhooks = true" in rendered
     assert "other_flag = true" in rendered
 
 
 def test_ensure_codex_feature_flag_flips_an_existing_false_to_true():
-    rendered = agents.ensure_codex_feature_flag("[features]\ncodex_hooks = false\n")
-    assert rendered.count("codex_hooks") == 1
-    assert "codex_hooks = true" in rendered
+    rendered = agents.ensure_codex_feature_flag("[features]\nhooks = false\n")
+    assert rendered == "[features]\nhooks = true\n"
+
+
+def test_ensure_codex_feature_flag_migrates_the_deprecated_alias():
+    rendered = agents.ensure_codex_feature_flag("[features]\ncodex_hooks = false\nhooks_extra = 1\n")
+    assert rendered == "[features]\nhooks = true\nhooks_extra = 1\n"
 
 
 def test_ensure_codex_feature_flag_is_idempotent_once_true():
@@ -105,7 +109,7 @@ def test_ensure_codex_feature_flag_is_idempotent_once_true():
 
 
 def test_ensure_codex_feature_flag_preserves_unrelated_tables():
-    original = "[model]\nname = \"gpt\"\n\n[features]\ncodex_hooks = false\n"
+    original = '[model]\nname = "gpt"\n\n[features]\ncodex_hooks = false\n'
     rendered = agents.ensure_codex_feature_flag(original)
     assert 'name = "gpt"' in rendered
-    assert "codex_hooks = true" in rendered
+    assert "\nhooks = true" in rendered

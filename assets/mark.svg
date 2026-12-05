@@ -1,11 +1,10 @@
-<svg width="200" height="200" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Cordon mark">
-  <defs>
-    <pattern id="hazardMark" width="20" height="20" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
-      <rect width="20" height="20" fill="#0d0d10"/>
-      <rect width="10" height="20" fill="#f5c400"/>
-    </pattern>
-  </defs>
-  <rect width="200" height="200" rx="28" fill="#0d0d10"/>
-  <rect x="0" y="144" width="200" height="32" fill="url(#hazardMark)"/>
-  <text x="100" y="118" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="122" fill="#f5c400">C</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<!-- Engineered by uncoalesced -->
+<rect width="512" height="512" fill="#333333"/>
+<path d="M383.3 128.7 A180.0 180.0 0 1 0 383.3 383.3 L340.9 340.9 A120.0 120.0 0 1 1 340.9 171.1 Z" fill="#F19143"/>
+<rect x="310.1" y="97.9" width="104.0" height="104.0" rx="12.5" fill="#F19143" transform="rotate(-45.0 362.1 149.9)"/>
+<rect x="146.6" y="65.4" width="104.0" height="104.0" rx="12.5" fill="#F19143" transform="rotate(-112.5 198.6 117.4)"/>
+<rect x="54.0" y="204.0" width="104.0" height="104.0" rx="12.5" fill="#F19143" transform="rotate(-180.0 106.0 256.0)"/>
+<rect x="146.6" y="342.6" width="104.0" height="104.0" rx="12.5" fill="#F19143" transform="rotate(-247.5 198.6 394.6)"/>
+<rect x="310.1" y="310.1" width="104.0" height="104.0" rx="12.5" fill="#F19143" transform="rotate(-315.0 362.1 362.1)"/>
 </svg>

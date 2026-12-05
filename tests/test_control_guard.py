@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
 import pytest
 
-from features.control.cgroup import CgroupHandle, CgroupStats, NullBackend
-from features.control.guard import run_guarded
-from features.control.intent import ENV_HINT, FeedbackPolicy
-from features.wrapper.schema import read_jsonl
+from cordon.control.cgroup import CgroupHandle, CgroupStats, NullBackend
+from cordon.control.guard import run_guarded
+from cordon.control.intent import ENV_HINT, FeedbackPolicy
+from cordon.wrapper.schema import read_jsonl
 
 GB = 1024**3
 
@@ -105,6 +106,12 @@ def test_an_explicit_hint_is_exported_to_the_child():
     assert result.returncode == 0
 
 
+def test_an_explicit_hint_overrides_the_inherited_one(capsys):
+    argv = [sys.executable, "-c", f"import os,sys; sys.stderr.write(os.environ['{ENV_HINT}'])"]
+    run_guarded(argv, hint="memory:high", backend=RecordingBackend(), env={ENV_HINT: "memory:low"}, interval=0.01)
+    assert capsys.readouterr().err == "memory:high"
+
+
 def test_downward_feedback_lands_on_stderr_when_the_call_was_throttled(capsys):
     backend = RecordingBackend(CgroupStats(peak_memory_mb=1842.0, memory_stall_s=1.5, observable=True))
     result = run_guarded(_fail(1, "pytest failed\n"), backend=backend, env={}, interval=0.01)
@@ -127,9 +134,7 @@ def test_no_feedback_when_nothing_was_throttled(capsys):
 
 
 def test_an_unattached_process_never_gets_feedback_about_limits_it_never_had(capsys):
-    backend = RecordingBackend(
-        CgroupStats(peak_memory_mb=1842.0, memory_stall_s=9.0, observable=True), attached=False
-    )
+    backend = RecordingBackend(CgroupStats(peak_memory_mb=1842.0, memory_stall_s=9.0, observable=True), attached=False)
     result = run_guarded(_echo("hi"), backend=backend, env={}, interval=0.01)
     assert result.attached is False
     assert result.feedback == ""
@@ -170,6 +175,39 @@ def test_a_runaway_command_is_killed_at_the_timeout():
     assert result.duration_s < 10
 
 
+def test_the_timeout_kills_grandchildren_too(tmp_path: Path):
+    import psutil
+
+    pid_file = tmp_path / "grandchild.pid"
+    script = (
+        "import subprocess, sys, time\n"
+        "g = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+        f"open({str(pid_file)!r}, 'w').write(str(g.pid))\n"
+        "time.sleep(60)\n"
+    )
+    result = run_guarded(
+        [sys.executable, "-c", script], backend=RecordingBackend(), env=dict(os.environ), interval=0.05, timeout=3.0
+    )
+    assert result.error == "timeout"
+    grandchild = int(pid_file.read_text())
+    try:
+        gone, alive = psutil.wait_procs([psutil.Process(grandchild)], timeout=5)
+    except psutil.NoSuchProcess:
+        alive = []
+    assert not alive
+
+
+def test_any_escaping_exception_still_tears_the_cgroup_down():
+    class Aborts(RecordingBackend):
+        def read_stats(self, handle):
+            raise SystemExit("not an Exception, so no handler swallows it")
+
+    backend = Aborts()
+    with pytest.raises(SystemExit):
+        run_guarded(_echo("hi"), backend=backend, env={}, interval=0.01)
+    assert backend.destroyed == backend.created
+
+
 def test_results_can_be_appended_to_a_run_log(tmp_path: Path):
     record = tmp_path / "control.jsonl"
     backend = RecordingBackend()
@@ -203,8 +241,8 @@ def test_an_attach_error_report_from_the_child_is_decoded():
     import errno
     import os
 
-    from features.control.guard import _read_attach_report
-    from features.wrapper.logging_setup import get_logger
+    from cordon.control.guard import _read_attach_report
+    from cordon.wrapper.logging_setup import get_logger
 
     read_fd, write_fd = os.pipe()
     os.write(write_fd, b"E%d" % errno.EACCES)
