@@ -23,6 +23,55 @@ AGENT_CHOICES = (CLAUDE_CODE, CODEX, GEMINI, CURSOR, HERMES)
 
 ENV_HERMES_HOME = "CORDON_HERMES_HOME"
 
+# Clients that get Cordon's read-only MCP server but no hook recording: their hook APIs are not
+# verified yet, so `cordon install` registers `cordon mcp` and claims nothing more.
+OPENCODE = "opencode"
+VSCODE = "vscode"
+MCP_CLIENTS = (OPENCODE, VSCODE)
+INSTALL_CLIENTS = (*AGENT_CHOICES, *MCP_CLIENTS)
+
+# Executable whose presence on PATH means the client is installed; `--client all` skips the rest.
+CLIENT_BINARIES: dict[str, tuple[str, ...]] = {
+    CLAUDE_CODE: ("claude",),
+    CODEX: ("codex",),
+    GEMINI: ("gemini",),
+    CURSOR: ("cursor-agent", "cursor"),
+    HERMES: ("hermes",),
+    OPENCODE: ("opencode",),
+    VSCODE: ("code",),
+}
+
+
+def detected(client: str) -> bool:
+    import shutil
+
+    return any(shutil.which(name) for name in CLIENT_BINARIES[client])
+
+
+def mcp_config_path(client: str, target: Path) -> Path:
+    target = Path(target)
+    if client == OPENCODE:
+        return target / "opencode.json"
+    if client == VSCODE:
+        return target / ".vscode" / "mcp.json"
+    raise ValueError(f"no MCP-only config for {client!r}")
+
+
+def mcp_settings(client: str) -> dict[str, Any]:
+    # shortcut: assumes `cordon` is on PATH, not the venv script path; use host.venv_script if that bites.
+    if client == OPENCODE:
+        return {"mcp": {"cordon": {"type": "local", "command": ["cordon", "mcp"], "enabled": True}}}
+    return {"servers": {"cordon": {"type": "stdio", "command": "cordon", "args": ["mcp"]}}}
+
+
+def merge_mcp(existing: dict[str, Any], additions: dict[str, Any]) -> dict[str, Any]:
+    """Add or replace the `cordon` server entry, leaving every other server and key alone."""
+    merged = dict(existing)
+    for key, servers in additions.items():
+        merged[key] = {**(merged.get(key) or {}), **servers}
+    return merged
+
+
 # Claude Code, Codex, and Gemini CLI all use the same nested {"hooks": {event: [{"matcher":
 # ..., "hooks": [{"type": "command", "command": ...}]}]}} shape - only the event names differ.
 NESTED_EVENTS: dict[str, tuple[str, str, str, str]] = {
