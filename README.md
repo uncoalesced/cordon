@@ -290,6 +290,28 @@ Or in an `mcp.json` / `.mcp.json`:
 It reads the same run root as `cordon report`. Pass `--runs <dir>` or set `CORDON_RUN_ROOT` to
 point it somewhere else.
 
+### Install everywhere, or as a Claude Code plugin
+
+```bash
+cordon install --client all --dry-run   # show what would be written, change nothing
+cordon install --client all             # hooks for Claude Code, Codex, Gemini, Cursor, Hermes
+```
+
+`all` skips clients it cannot find on your PATH. OpenCode and VS Code get the MCP server only
+(`opencode.json`, `.vscode/mcp.json`); Cordon does not record hooks there yet.
+
+In Claude Code, the plugin adds the skill, the MCP server and `/cordon:report`:
+
+```
+/plugin marketplace add uncoalesced/cordon
+/plugin install cordon --marketplace uncoalesced/cordon
+```
+
+The plugin needs `cordon-cli` on your PATH (`pip install cordon-cli`) and does not install hooks
+by itself: run `cordon install --client claude-code` once.
+
+<!-- mcp-name: io.github.uncoalesced/cordon -->
+
 ## Layout
 
 ```
