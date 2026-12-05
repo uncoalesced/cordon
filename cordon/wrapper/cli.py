@@ -164,6 +164,48 @@ def cmd_analyze(args: argparse.Namespace) -> int:
     return 0
 
 
+def _install_mcp(client: str, args: argparse.Namespace, log: Any) -> int:
+    if args.scope == agents.SCOPE_USER:
+        print(f"# {client}: MCP config is project-level only here, skipped for --scope user")
+        return 0
+    path = agents.mcp_config_path(client, Path(args.target))
+    existing = _read_json(path, log)
+    if existing is None:
+        return 1
+    text = json.dumps(agents.merge_mcp(existing, agents.mcp_settings(client)), indent=2) + "\n"
+    if args.dry_run:
+        print(f"# dry run: would write {path} (MCP server only, no hook recording for {client})\n{text}")
+        return 0
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    except OSError:
+        log_failure(log, "could not write MCP config", path=str(path))
+        return 1
+    log.info("mcp server installed | path=%s", path)
+    return 0
+
+
+def cmd_install(args: argparse.Namespace) -> int:
+    """One command over install-hooks: hooks for the five hook clients, the MCP server for the rest."""
+    configure(level=logging.INFO)
+    log = get_logger("cli")
+    everything = args.client == "all"
+    failed = 0
+    for client in agents.INSTALL_CLIENTS if everything else (args.client,):
+        if everything and not agents.detected(client):
+            print(f"# {client}: not found on PATH, skipped")
+            continue
+        if client in agents.MCP_CLIENTS:
+            failed |= _install_mcp(client, args, log)
+        else:
+            hooks_args = argparse.Namespace(
+                agent=client, scope=args.scope, target=args.target, transport=args.transport, write=not args.dry_run
+            )
+            failed |= cmd_install_hooks(hooks_args)
+    return failed
+
+
 def cmd_install_hooks(args: argparse.Namespace) -> int:
     configure(level=logging.INFO)
     log = get_logger("cli")
@@ -462,6 +504,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     install.add_argument("--write", action="store_true")
     install.set_defaults(func=cmd_install_hooks)
+
+    install_all = subparsers.add_parser("install", help="install hooks and the MCP server into one or all agent clients")
+    install_all.add_argument("--client", choices=(*agents.INSTALL_CLIENTS, "all"), default="all")
+    install_all.add_argument("--target", default=".", help="repo to install into for --scope project (default: cwd)")
+    install_all.add_argument("--scope", choices=agents.SCOPES, default=agents.SCOPE_PROJECT)
+    install_all.add_argument("--transport", choices=agents.TRANSPORTS, default=agents.TRANSPORT_HTTP)
+    install_all.add_argument("--dry-run", action="store_true", help="show what would be written; write nothing")
+    install_all.set_defaults(func=cmd_install)
 
     hook_parser = subparsers.add_parser("hook", help="hook entrypoint; reads one JSON payload on stdin")
     hook_parser.add_argument("--run-root", default=None, help="where runs go; beats $CORDON_RUN_ROOT")

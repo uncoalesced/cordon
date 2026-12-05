@@ -54,8 +54,12 @@ Baseline 2026-10-27 (origin/main f30002c): 492 passed, 2 skipped, coverage 92%. 
   Design: memory.high is watched, not capped, by default (Windows can only refuse allocations,
   never throttle); `--hard` opts into JobMemoryLimit.
 - [ ] G10 wheel builds, `uvx --from dist/*.whl cordon --version`, release workflow on tag
+  EVIDENCE: 2026-12-05 Windows: cordon_cli-1.1.0-py3-none-win_amd64.whl builds, twine check PASSED, clean-venv install runs `cordon --version` and `install --client all --dry-run`. OPEN: `uvx --from` not run; release.yml has not run on GitHub (needs a workflow_dispatch or rc tag run). See gates/L7-plugin.md.
 - [ ] G11 Claude Code plugin installs from local marketplace; report.md written; /cordon:report works
-- [ ] G12 `cordon install --client all --dry-run` covers claude-code, codex, gemini, cursor, hermes, opencode, vscode
+  EVIDENCE: 2026-12-05 `claude plugin validate .` passed; pytest tests/test_plugin.py. OPEN: marketplace add + a live /cordon:report in a real session not run.
+- [x] G12 `cordon install --client all --dry-run` covers claude-code, codex, gemini, cursor, hermes, opencode, vscode
+  CHECK: pytest tests/test_install.py
+  EVIDENCE: 2026-12-05 7 passed; full suite 751 passed. opencode/vscode are MCP-only (hook APIs unverified); config shapes for both written from memory, not checked against a live client.
 - [x] G13 MCP server with code-mode query tool
   CHECK: pytest tests/test_mcp.py
   EVIDENCE: 2026-12-03 31 passed; transcript, rejections and redaction checks in gates/L5-mcp.md

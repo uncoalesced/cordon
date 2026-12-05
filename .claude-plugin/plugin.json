@@ -1,0 +1,10 @@
+{
+  "name": "cordon",
+  "description": "Per-tool-call memory and CPU records for coding agent sessions. Adds /cordon:report, a skill, and a read-only MCP server.",
+  "author": { "name": "uncoalesced" },
+  "license": "MIT",
+  "repository": "https://github.com/uncoalesced/cordon",
+  "skills": "./skills/",
+  "commands": "./commands/",
+  "mcpServers": "./.mcp.json"
+}
