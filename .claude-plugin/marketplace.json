@@ -1,0 +1,11 @@
+{
+  "name": "cordon",
+  "owner": { "name": "uncoalesced" },
+  "plugins": [
+    {
+      "name": "cordon",
+      "source": "./",
+      "description": "Per-tool-call memory and CPU records for coding agent sessions: /cordon:report, a skill, and a read-only MCP server. Needs the cordon-cli Python package on PATH."
+    }
+  ]
+}
