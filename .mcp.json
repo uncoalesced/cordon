@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "cordon": {
+      "command": "cordon",
+      "args": ["mcp"]
+    }
+  }
+}
