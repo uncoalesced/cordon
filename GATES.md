@@ -63,7 +63,9 @@ Baseline 2026-10-27 (origin/main f30002c): 492 passed, 2 skipped, coverage 92%. 
 - [x] G13 MCP server with code-mode query tool
   CHECK: pytest tests/test_mcp.py
   EVIDENCE: 2026-12-03 31 passed; transcript, rejections and redaction checks in gates/L5-mcp.md
-- [ ] G14 Parentheses case study + sanitized example bundle, numbers regenerated
+- [x] G14 Parentheses case study + sanitized example bundle, numbers regenerated
+  CHECK: python scripts/case_study_stats.py --check; pytest tests/test_case_study.py tests/test_example_bundle.py tests/test_paper1.py
+  EVIDENCE: 2026-12-06 numbers.json matches 138 loaded runs; 25 passed; gates/L8.md, docs/case-study, docs/paper1, docs/examples/sample-run
 - [ ] G15 README restructured, privacy/terms, SECURITY/CONTRIBUTING, CHANGELOG current
 - [ ] G16 all CI jobs green on PR
 

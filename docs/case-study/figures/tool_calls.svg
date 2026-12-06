@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="280" font-family="sans-serif" font-size="12">
+<rect width="640" height="280" fill="#ffffff"/>
+<text x="10" y="22" font-size="14" font-weight="bold">Tool calls by tool type (top 10)</text>
+<text x="142" y="54" text-anchor="end">Bash</text>
+<rect x="150" y="42" width="400.0" height="16" fill="#3b6ea5"/>
+<text x="556.0" y="54">3499</text>
+<text x="142" y="76" text-anchor="end">Edit</text>
+<rect x="150" y="64" width="150.0" height="16" fill="#3b6ea5"/>
+<text x="306.0" y="76">1312</text>
+<text x="142" y="98" text-anchor="end">Read</text>
+<rect x="150" y="86" width="144.8" height="16" fill="#3b6ea5"/>
+<text x="300.8" y="98">1267</text>
+<text x="142" y="120" text-anchor="end">mcp</text>
+<rect x="150" y="108" width="122.3" height="16" fill="#3b6ea5"/>
+<text x="278.3" y="120">1070</text>
+<text x="142" y="142" text-anchor="end">PowerShell</text>
+<rect x="150" y="130" width="101.1" height="16" fill="#3b6ea5"/>
+<text x="257.1" y="142">884</text>
+<text x="142" y="164" text-anchor="end">Write</text>
+<rect x="150" y="152" width="78.3" height="16" fill="#3b6ea5"/>
+<text x="234.3" y="164">685</text>
+<text x="142" y="186" text-anchor="end">Grep</text>
+<rect x="150" y="174" width="62.2" height="16" fill="#3b6ea5"/>
+<text x="218.2" y="186">544</text>
+<text x="142" y="208" text-anchor="end">Glob</text>
+<rect x="150" y="196" width="25.4" height="16" fill="#3b6ea5"/>
+<text x="181.4" y="208">222</text>
+<text x="142" y="230" text-anchor="end">WebFetch</text>
+<rect x="150" y="218" width="24.3" height="16" fill="#3b6ea5"/>
+<text x="180.3" y="230">213</text>
+<text x="142" y="252" text-anchor="end">other</text>
+<rect x="150" y="240" width="16.1" height="16" fill="#3b6ea5"/>
+<text x="172.1" y="252">141</text>
+</svg>
