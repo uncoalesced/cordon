@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="588" font-family="sans-serif" font-size="12">
+<rect width="640" height="588" fill="#ffffff"/>
+<text x="10" y="22" font-size="14" font-weight="bold">Runs by peak memory</text>
+<text x="142" y="54" text-anchor="end">0-500 MB</text>
+<rect x="150" y="42" width="0.0" height="16" fill="#3b6ea5"/>
+<text x="156.0" y="54">0 runs</text>
+<text x="142" y="76" text-anchor="end">500-1000 MB</text>
+<rect x="150" y="64" width="26.7" height="16" fill="#3b6ea5"/>
+<text x="182.7" y="76">1 runs</text>
+<text x="142" y="98" text-anchor="end">1000-1500 MB</text>
+<rect x="150" y="86" width="106.7" height="16" fill="#3b6ea5"/>
+<text x="262.7" y="98">4 runs</text>
+<text x="142" y="120" text-anchor="end">1500-2000 MB</text>
+<rect x="150" y="108" width="400.0" height="16" fill="#3b6ea5"/>
+<text x="556.0" y="120">15 runs</text>
+<text x="142" y="142" text-anchor="end">2000-2500 MB</text>
+<rect x="150" y="130" width="346.7" height="16" fill="#3b6ea5"/>
+<text x="502.7" y="142">13 runs</text>
+<text x="142" y="164" text-anchor="end">2500-3000 MB</text>
+<rect x="150" y="152" width="240.0" height="16" fill="#3b6ea5"/>
+<text x="396.0" y="164">9 runs</text>
+<text x="142" y="186" text-anchor="end">3000-3500 MB</text>
+<rect x="150" y="174" width="133.3" height="16" fill="#3b6ea5"/>
+<text x="289.3" y="186">5 runs</text>
+<text x="142" y="208" text-anchor="end">3500-4000 MB</text>
+<rect x="150" y="196" width="106.7" height="16" fill="#3b6ea5"/>
+<text x="262.7" y="208">4 runs</text>
+<text x="142" y="230" text-anchor="end">4000-4500 MB</text>
+<rect x="150" y="218" width="53.3" height="16" fill="#3b6ea5"/>
+<text x="209.3" y="230">2 runs</text>
+<text x="142" y="252" text-anchor="end">4500-5000 MB</text>
+<rect x="150" y="240" width="160.0" height="16" fill="#3b6ea5"/>
+<text x="316.0" y="252">6 runs</text>
+<text x="142" y="274" text-anchor="end">5000-5500 MB</text>
+<rect x="150" y="262" width="106.7" height="16" fill="#3b6ea5"/>
+<text x="262.7" y="274">4 runs</text>
+<text x="142" y="296" text-anchor="end">5500-6000 MB</text>
+<rect x="150" y="284" width="26.7" height="16" fill="#3b6ea5"/>
+<text x="182.7" y="296">1 runs</text>
+<text x="142" y="318" text-anchor="end">6000-6500 MB</text>
+<rect x="150" y="306" width="106.7" height="16" fill="#3b6ea5"/>
+<text x="262.7" y="318">4 runs</text>
+<text x="142" y="340" text-anchor="end">6500-7000 MB</text>
+<rect x="150" y="328" width="80.0" height="16" fill="#3b6ea5"/>
+<text x="236.0" y="340">3 runs</text>
+<text x="142" y="362" text-anchor="end">7000-7500 MB</text>
+<rect x="150" y="350" width="53.3" height="16" fill="#3b6ea5"/>
+<text x="209.3" y="362">2 runs</text>
+<text x="142" y="384" text-anchor="end">7500-8000 MB</text>
+<rect x="150" y="372" width="53.3" height="16" fill="#3b6ea5"/>
+<text x="209.3" y="384">2 runs</text>
+<text x="142" y="406" text-anchor="end">8000-8500 MB</text>
+<rect x="150" y="394" width="0.0" height="16" fill="#3b6ea5"/>
+<text x="156.0" y="406">0 runs</text>
+<text x="142" y="428" text-anchor="end">8500-9000 MB</text>
+<rect x="150" y="416" width="0.0" height="16" fill="#3b6ea5"/>
+<text x="156.0" y="428">0 runs</text>
+<text x="142" y="450" text-anchor="end">9000-9500 MB</text>
+<rect x="150" y="438" width="0.0" height="16" fill="#3b6ea5"/>
+<text x="156.0" y="450">0 runs</text>
+<text x="142" y="472" text-anchor="end">9500-10000 MB</text>
+<rect x="150" y="460" width="26.7" height="16" fill="#3b6ea5"/>
+<text x="182.7" y="472">1 runs</text>
+<text x="142" y="494" text-anchor="end">10000-10500 MB</text>
+<rect x="150" y="482" width="0.0" height="16" fill="#3b6ea5"/>
+<text x="156.0" y="494">0 runs</text>
+<text x="142" y="516" text-anchor="end">10500-11000 MB</text>
+<rect x="150" y="504" width="0.0" height="16" fill="#3b6ea5"/>
+<text x="156.0" y="516">0 runs</text>
+<text x="142" y="538" text-anchor="end">11000-11500 MB</text>
+<rect x="150" y="526" width="53.3" height="16" fill="#3b6ea5"/>
+<text x="209.3" y="538">2 runs</text>
+<text x="142" y="560" text-anchor="end">11500-12000 MB</text>
+<rect x="150" y="548" width="26.7" height="16" fill="#3b6ea5"/>
+<text x="182.7" y="560">1 runs</text>
+</svg>
