@@ -19,3 +19,11 @@ payload cannot write outside that folder.
 Please report vulnerabilities privately through GitHub's security advisories:
 <https://github.com/uncoalesced/cordon/security/advisories/new>. Do not open a public issue.
 Include the version (`cordon --version`), your OS, and steps to reproduce.
+
+## What run directories contain
+
+Run directories hold the command text of every tool call. Cordon redacts home paths, common
+secret shapes and email addresses before writing (`cordon/redact.py`), but the patterns are
+heuristics. Read a run directory or report before you share it. The MCP server (`cordon mcp`) is
+read-only, runs one `SELECT` at a time over a read-only export of your runs, and redacts what it
+returns. Cordon makes no network connections other than the loopback daemon.
