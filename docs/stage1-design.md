@@ -1,4 +1,4 @@
-# Stage 1 — Characterization Design
+# Stage 1: characterization design
 
 > CLAUDE.md §N references below point to the private project brief this was designed against; it is not part of the repository.
 
@@ -13,7 +13,7 @@ Claude Code fires `PreToolUse` before a tool runs and `PostToolUse` after it ret
 a JSON payload on stdin (`session_id`, `cwd`, `tool_name`, `tool_input`, plus `tool_response`
 on the post side). Cordon registers a hook on both.
 
-The alternative — patching Claude Code's tool-use loop directly — was rejected. It breaks on
+The alternative, patching Claude Code's tool-use loop directly, was rejected. It breaks on
 every agent release, and it is the exact mistake AgentSight's boundary-tracing argument is
 about (CLAUDE.md §7): instrument at a stable boundary the agent cannot bypass, not inside
 framework internals that churn. The hook interface is that boundary.
@@ -30,8 +30,8 @@ that the reducer uses to slice the sample stream afterwards.
 Why:
 
 1. **Spawning a sampler inside `PreToolUse` contaminates the measurement.** Process startup on
-   Windows costs roughly 100ms, and it lands inside the tool call's own measurement window —
-   directly corrupting the numbers Stage 1 exists to produce.
+   Windows costs roughly 100ms, and it lands inside the tool call's own measurement window. That
+   corrupts the very numbers Stage 1 exists to produce.
 2. **The idle stream is data, not waste.** The ~185MB framework baseline and the
    reasoning-versus-execution split (CLAUDE.md §11 analysis item 1) only exist if you sample
    between tool calls as well as during them.
@@ -47,7 +47,7 @@ record carries `hook_overhead_ms` for the pre-side marker write.
 
 CLAUDE.md §11 says ~1s. The paper's own bursts last 1–2s and peak change rate reaches 3GB/s.
 At 1s that is one or two samples per burst, and the recorded peak is whatever the sampler
-happened to catch — aliasing that would make the burst-shape analysis meaningless.
+happened to catch. That aliasing would make the burst-shape analysis meaningless.
 
 250ms gives 4–8 samples per burst. Cost is 4× the sample volume, which for a 10-minute session
 is a few MB. Configurable via `--interval`; 1s remains available for a direct comparison
@@ -81,18 +81,18 @@ processes:
 
 Almost all of that is the process-table rescan in `children(recursive=True)`, and it scales with
 total system process count rather than tree size. On an 8-core machine 2.73% of one core is
-roughly 0.34% of total CPU — the same order as AgentSight's measured 2.9% end-to-end overhead
-(CLAUDE.md §7), and small enough that it does not distort the burst measurements.
+roughly 0.34% of total CPU. That is the same order as AgentSight's measured 2.9% end-to-end
+overhead (CLAUDE.md §7), and small enough not to distort the burst measurements.
 
-This number is re-measurable and should be re-checked on any machine before a characterization
-batch, since it is the floor on how much Cordon perturbs what it measures.
+Re-measure this on any machine before a characterization batch. It is the floor on how much
+Cordon perturbs what it measures.
 
 ## Output
 
 Two append-only files per session under `runs/<session-id>/`:
 
-- `markers.jsonl` — one line per hook firing (tool start, tool end, session lifecycle)
-- `samples.jsonl` — one line per sampling tick
+- `markers.jsonl`: one line per hook firing (tool start, tool end, session lifecycle)
+- `samples.jsonl`: one line per sampling tick
 
 `cordon reduce` joins them into `toolcalls.jsonl`, one line per tool call in the CLAUDE.md §11
 schema, raw per-tick samples included, plus `summary.json` with the run's degradation counters.
@@ -107,10 +107,10 @@ Claude Code's hook payload does not reliably carry a tool-call identifier across
 Cordon prefers `tool_use_id` when present, and otherwise derives a key from
 `session_id + tool_name + canonical(tool_input)`, pairing starts to ends LIFO per key.
 
-This is exact for the common case and degrades on genuine concurrent duplicates — the same tool
+This is exact for the common case. It degrades on genuine concurrent duplicates: the same tool
 invoked with byte-identical input twice at once. The reducer counts these in `unpaired_starts`
-and `orphan_ends` rather than guessing, so contamination is visible in the output instead of
-silently folded into the results.
+and `orphan_ends` rather than guessing, so contamination shows up in the output instead of
+being silently folded into the results.
 
 ## The analysis pass
 
@@ -131,7 +131,7 @@ construction and needs no window bookkeeping.
 **A retry group is three or more strictly consecutive calls** of the same tool with a
 byte-identical command, matching the paper's wording. Any intervening call of any type breaks
 the run. This undercounts the real-world pattern where a failing `pytest` alternates with
-`Read`/`Edit` calls — that is a genuine limitation, not an oversight. `retry_profile` takes an
+`Read`/`Edit` calls. That is a known limitation, not an oversight. `retry_profile` takes an
 `ignore_tools` argument to relax it; the default stays strict so the number remains comparable
 to the paper's 85–97%.
 
@@ -145,4 +145,4 @@ it never measured.
 Log and continue, everywhere. A failed sample, an unparseable marker, or a dead process
 degrades that one record; it never ends a run. Failures are logged with full traceback and the
 state that produced them, and counted in the run summary so a partially-degraded dataset is
-identifiable as such rather than quietly wrong.
+identifiable as degraded rather than quietly wrong.

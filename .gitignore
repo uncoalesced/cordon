@@ -16,8 +16,11 @@ coverage.xml
 runs/
 *.jsonl
 !docs/data/*.jsonl
+!tests/golden/**/*.jsonl
+!docs/examples/**/*.jsonl
 
 .vscode/
 *.swp
 Thumbs.db
 desktop.ini
+rust/target/

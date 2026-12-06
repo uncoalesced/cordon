@@ -1,0 +1,91 @@
+{
+ "active_s": 510.626,
+ "attribution_mode": "window",
+ "bad_markers": 0,
+ "empty": false,
+ "empty_windows": 0,
+ "hooks_from": "session snapshot",
+ "n_samples": 1421,
+ "n_toolcalls": 6,
+ "orphan_ends": 0,
+ "partial_samples": 53,
+ "process_groups": [
+  {
+   "cpu_s": 29.3,
+   "kind": "hook",
+   "label": "plugin 429: 16 hooks sharing one launcher",
+   "peak_mb": 857.7,
+   "procs": 451
+  },
+  {
+   "cpu_s": 8.3,
+   "kind": "other",
+   "label": "cmd npx",
+   "peak_mb": 632.9,
+   "procs": 33
+  },
+  {
+   "cpu_s": 7.0,
+   "kind": "other",
+   "label": "rg",
+   "peak_mb": 105.9,
+   "procs": 6
+  },
+  {
+   "cpu_s": 1.9,
+   "kind": "hook",
+   "label": "plugin 429: 7 hooks sharing one launcher",
+   "peak_mb": 601.8,
+   "procs": 66
+  },
+  {
+   "cpu_s": 1.0,
+   "kind": "other",
+   "label": "bash node",
+   "peak_mb": 191.1,
+   "procs": 17
+  },
+  {
+   "cpu_s": 0.7,
+   "kind": "hook",
+   "label": "1773 2175j0q0: 28353071-2786-hook (9014)",
+   "peak_mb": 49.9,
+   "procs": 10
+  },
+  {
+   "cpu_s": 0.1,
+   "kind": "hook",
+   "label": "plugin 54j2408: 54j2408-4q41-2jq0728 (1175j96j7861q213)",
+   "peak_mb": 25.4,
+   "procs": 6
+  },
+  {
+   "cpu_s": 0.0,
+   "kind": "other",
+   "label": "22131",
+   "peak_mb": 9.6,
+   "procs": 1
+  },
+  {
+   "cpu_s": 0.0,
+   "kind": "other",
+   "label": "5969796",
+   "peak_mb": 8.6,
+   "procs": 2
+  },
+  {
+   "cpu_s": 0.0,
+   "kind": "other",
+   "label": "git",
+   "peak_mb": 7.8,
+   "procs": 1
+  }
+ ],
+ "schema_version": 2,
+ "span_s": 510.55,
+ "task_id": "2722897b-7599-4af4-b3a7-251b6a52b17d",
+ "tool_time_fraction": 0.0688,
+ "tool_time_s": 35.115,
+ "unpaired_by_tool": {},
+ "unpaired_starts": 0
+}

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from features.control.intent import (
+from cordon.control.intent import (
     CPU_TIER_WEIGHT,
     ENV_HINT,
     MEMORY_TIER_FLOOR_MB,
@@ -61,9 +61,19 @@ def test_max_tier_means_no_memory_ceiling():
 
 @pytest.mark.parametrize(
     "text,expected",
-    [("2g", 2 * GB), ("2G", 2 * GB), ("512M", 512 * 1024**2), ("1024k", 1024 * 1024), ("4096", 4096)],
+    [
+        ("2g", 2 * GB),
+        ("2G", 2 * GB),
+        ("512M", 512 * 1024**2),
+        ("1024k", 1024 * 1024),
+        ("64M", 64 * 1024**2),
+        ("4096", None),
+        ("0", None),
+        ("512", None),
+        ("0.5", None),
+    ],
 )
-def test_absolute_sizes_parse(text: str, expected: int):
+def test_absolute_sizes_parse(text: str, expected: int | None):
     assert parse_size(text) == expected
 
 
@@ -111,27 +121,21 @@ def test_the_fractional_term_protects_long_calls_from_trivial_stalls():
     assert policy.evaluate("subagent", Intent(), stall_s=0.3, duration_s=100.0, peak_memory_mb=500.0) is None
 
 
-def test_freeze_and_oom_always_report_regardless_of_stall():
+def test_oom_always_reports_regardless_of_stall():
     policy = FeedbackPolicy()
-    assert policy.evaluate("a", Intent(), stall_s=0.0, duration_s=1.0, peak_memory_mb=1.0, froze=True)
     assert policy.evaluate("b", Intent(), stall_s=0.0, duration_s=1.0, peak_memory_mb=1.0, oom_kills=1)
 
 
 def test_repeated_limits_on_the_same_command_escalate_the_wording():
     policy = FeedbackPolicy()
-    messages = [
-        policy.evaluate("pytest tests/", Intent(), stall_s=1.0, duration_s=2.0, peak_memory_mb=900.0)
-        for _ in range(3)
-    ]
+    messages = [policy.evaluate("pytest tests/", Intent(), stall_s=1.0, duration_s=2.0, peak_memory_mb=900.0) for _ in range(3)]
     assert "warning number" not in messages[0]
     assert "warning number 3" in messages[2]
 
 
 def test_an_unobservable_backend_never_speaks():
     policy = FeedbackPolicy()
-    assert policy.evaluate(
-        "pytest", Intent(), stall_s=9.0, duration_s=1.0, peak_memory_mb=999.0, observable=False
-    ) is None
+    assert policy.evaluate("pytest", Intent(), stall_s=9.0, duration_s=1.0, peak_memory_mb=999.0, observable=False) is None
 
 
 def test_feedback_names_the_next_tier_up():

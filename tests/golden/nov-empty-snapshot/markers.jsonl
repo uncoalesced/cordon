@@ -1,0 +1,2 @@
+{"event":"session_start","ts":1795010248.5687222,"session_id":"1db11c5e-be31-4933-bb1a-17c31e224f94","call_key":"","tool_type":"","command":"5467515","cwd":"E:\\2925j709283","exit_status":"","hook_overhead_ms":0.0,"agent_pid":21008,"spawn_ts":0.0}
+{"event":"session_end","ts":1795010255.487161,"session_id":"1db11c5e-be31-4933-bb1a-17c31e224f94","call_key":"","tool_type":"","command":"","cwd":"","exit_status":"","hook_overhead_ms":0.0,"agent_pid":21008,"spawn_ts":0.0}

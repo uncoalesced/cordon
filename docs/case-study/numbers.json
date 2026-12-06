@@ -1,0 +1,153 @@
+{
+  "attribution": {
+    "delta_calls": 506,
+    "subtree_calls": 9869,
+    "total_tool_cpu_s": 19301.5
+  },
+  "bursts": {
+    "burst_samples": 999582,
+    "max_change_rate_mb_per_s": 35347.4,
+    "mean_bursts_in_tools_fraction": 0.3797,
+    "runs_with_bursts": 78
+  },
+  "dataset": {
+    "burst_threshold_mb": 300.0,
+    "degraded_runs": 0,
+    "run_dirs": 138,
+    "runs_empty": 59,
+    "runs_loaded": 138,
+    "runs_non_empty": 79,
+    "runs_with_unique_memory": 29,
+    "samples": 2587392,
+    "tool_calls": 10375
+  },
+  "memory": {
+    "baseline_mb": {
+      "max": 1355.2,
+      "mean": 719.0,
+      "min": 135.6,
+      "p10": 320.2,
+      "p25": 358.9,
+      "p50": 591.6,
+      "p75": 1148.6,
+      "p90": 1220.9,
+      "p99": 1355.2
+    },
+    "mean_task_peak_avg_ratio": 3.89,
+    "peak_mb": {
+      "max": 11858.7,
+      "mean": 3802.8,
+      "min": 739.0,
+      "p10": 1563.6,
+      "p25": 1995.0,
+      "p50": 2815.3,
+      "p75": 5106.7,
+      "p90": 7020.9,
+      "p99": 11858.7
+    },
+    "peak_over_baseline": {
+      "max": 19.4,
+      "mean": 7.0,
+      "min": 1.3,
+      "p10": 1.5,
+      "p25": 2.4,
+      "p50": 6.1,
+      "p75": 10.2,
+      "p90": 15.2,
+      "p99": 19.4
+    }
+  },
+  "retries": {
+    "longest_group": 0,
+    "mean_retry_time_fraction": 0.0,
+    "retry_groups": 0,
+    "runs_with_retries": 0,
+    "runs_with_retries_fraction": 0.0
+  },
+  "time": {
+    "active_hours": {
+      "max": 17.4,
+      "mean": 1.2,
+      "min": 0.0,
+      "p10": 0.1,
+      "p25": 0.2,
+      "p50": 0.7,
+      "p75": 1.3,
+      "p90": 2.2,
+      "p99": 17.4
+    },
+    "active_hours_total": 98.3,
+    "mean_tool_time_fraction": 0.2703,
+    "tool_time_fraction": {
+      "max": 1.0,
+      "mean": 0.3,
+      "min": 0.0,
+      "p10": 0.1,
+      "p25": 0.1,
+      "p50": 0.2,
+      "p75": 0.4,
+      "p90": 0.5,
+      "p99": 1.0
+    }
+  },
+  "tool_types": {
+    "calls": {
+      "Agent": 119,
+      "AskUserQuestion": 86,
+      "Bash": 3499,
+      "Edit": 1312,
+      "ExitPlanMode": 74,
+      "Glob": 222,
+      "Grep": 544,
+      "Monitor": 33,
+      "PowerShell": 884,
+      "Read": 1267,
+      "Skill": 33,
+      "ToolSearch": 138,
+      "WebFetch": 213,
+      "WebSearch": 55,
+      "Write": 685,
+      "mcp": 1070,
+      "other": 141
+    },
+    "shell_category_calls": {
+      "build": 9,
+      "filesystem": 2213,
+      "install": 19,
+      "other": 108,
+      "python": 1458,
+      "test": 124,
+      "vcs": 316,
+      "wait": 136
+    },
+    "shell_category_time_share": {
+      "build": 0.0004,
+      "filesystem": 0.6778,
+      "install": 0.0108,
+      "other": 0.0076,
+      "python": 0.1567,
+      "test": 0.0269,
+      "vcs": 0.0261,
+      "wait": 0.0938
+    },
+    "time_share": {
+      "Agent": 0.0079,
+      "AskUserQuestion": 0.0,
+      "Bash": 0.2649,
+      "Edit": 0.0217,
+      "ExitPlanMode": 0.0,
+      "Glob": 0.005,
+      "Grep": 0.0066,
+      "Monitor": 0.0002,
+      "PowerShell": 0.4766,
+      "Read": 0.0117,
+      "Skill": 0.0002,
+      "ToolSearch": 0.0009,
+      "WebFetch": 0.0083,
+      "WebSearch": 0.0024,
+      "Write": 0.0109,
+      "mcp": 0.1815,
+      "other": 0.001
+    }
+  }
+}

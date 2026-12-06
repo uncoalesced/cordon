@@ -1,0 +1,129 @@
+{
+ "active_s": 400.519,
+ "attribution_mode": "positive",
+ "bad_markers": 0,
+ "empty": false,
+ "empty_windows": 0,
+ "hooks_from": "current config",
+ "n_samples": 1603,
+ "n_toolcalls": 13,
+ "orphan_ends": 0,
+ "partial_samples": 72,
+ "process_groups": [
+  {
+   "cpu_s": 58.9,
+   "kind": "hook",
+   "label": "node -e",
+   "peak_mb": 835.5,
+   "procs": 815
+  },
+  {
+   "cpu_s": 33.2,
+   "kind": "other",
+   "label": "bash node",
+   "peak_mb": 688.7,
+   "procs": 538
+  },
+  {
+   "cpu_s": 5.0,
+   "kind": "other",
+   "label": "cmd npx",
+   "peak_mb": 597.4,
+   "procs": 11
+  },
+  {
+   "cpu_s": 3.4,
+   "kind": "other",
+   "label": "Grep tool, no call",
+   "peak_mb": 139.7,
+   "procs": 2
+  },
+  {
+   "cpu_s": 2.4,
+   "kind": "other",
+   "label": "bash echo",
+   "peak_mb": 44.0,
+   "procs": 15
+  },
+  {
+   "cpu_s": 0.9,
+   "kind": "other",
+   "label": "powershell",
+   "peak_mb": 110.5,
+   "procs": 4
+  },
+  {
+   "cpu_s": 0.3,
+   "kind": "hook",
+   "label": "5172722j-7q0q-hook",
+   "peak_mb": 61.4,
+   "procs": 6
+  },
+  {
+   "cpu_s": 0.3,
+   "kind": "other",
+   "label": "git",
+   "peak_mb": 34.7,
+   "procs": 36
+  },
+  {
+   "cpu_s": 0.1,
+   "kind": "hook",
+   "label": "8869533-1237-511q47j",
+   "peak_mb": 25.6,
+   "procs": 3
+  },
+  {
+   "cpu_s": 0.1,
+   "kind": "hook",
+   "label": "98j hook",
+   "peak_mb": 23.5,
+   "procs": 3
+  },
+  {
+   "cpu_s": 0.1,
+   "kind": "other",
+   "label": "bash 22j",
+   "peak_mb": 21.8,
+   "procs": 3
+  },
+  {
+   "cpu_s": 0.0,
+   "kind": "other",
+   "label": "54852708",
+   "peak_mb": 21.9,
+   "procs": 2
+  },
+  {
+   "cpu_s": 0.0,
+   "kind": "other",
+   "label": "gh",
+   "peak_mb": 13.5,
+   "procs": 2
+  },
+  {
+   "cpu_s": 0.0,
+   "kind": "other",
+   "label": "8q70290",
+   "peak_mb": 7.7,
+   "procs": 1
+  },
+  {
+   "cpu_s": 0.0,
+   "kind": "other",
+   "label": "cmd 2q1q",
+   "peak_mb": 2.5,
+   "procs": 1
+  }
+ ],
+ "schema_version": 2,
+ "span_s": 4789.484,
+ "task_id": "6a849455-aad1-4729-a587-de1f2efe997d",
+ "tool_time_fraction": 0.1228,
+ "tool_time_s": 49.184,
+ "unpaired_by_tool": {
+  "PowerShell": 4,
+  "Write": 3
+ },
+ "unpaired_starts": 7
+}

@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from features.analysis.dataset import Run
-from features.wrapper import logging_setup
-from features.wrapper.schema import Sample, ToolCallRecord
+from cordon.analysis.dataset import Run
+from cordon.wrapper import logging_setup
+from cordon.wrapper.schema import Sample, ToolCallRecord
 
 
 @pytest.fixture(autouse=True)
@@ -20,6 +20,15 @@ def clean_logging():
     logging_setup.configure(to_stderr=False)
     yield
     logging_setup.reset_for_tests()
+
+
+@pytest.fixture(autouse=True)
+def python_hook_command(monkeypatch):
+    # Hook commands stay the Python ones whether or not this venv has cordon-hook built;
+    # tests/test_rust_hook.py covers the native command explicitly.
+    from cordon.wrapper import cli
+
+    monkeypatch.setattr(cli, "_rust_hook", lambda os_name=None: None)
 
 
 @pytest.fixture

@@ -7,9 +7,9 @@ chosen actually saw it. Exit 0 on pass, 1 with a reason on failure, 2 on harness
     python scripts/e2e_control.py                        # expect the default backends for this OS
     python scripts/e2e_control.py --expect cgroup2       # e.g. ubuntu under sudo
     python scripts/e2e_control.py --expect cgroup2,systemd-run,advisory   # ubuntu as a user
-    python scripts/e2e_control.py --expect null          # Windows
+    python scripts/e2e_control.py --expect jobobject     # Windows
 
-Defaults: linux -> cgroup2,systemd-run,advisory; darwin -> advisory; windows -> null.
+Defaults: linux -> cgroup2,systemd-run,advisory; darwin -> advisory; windows -> jobobject.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ import shutil
 import subprocess
 import sys
 
-DEFAULT_EXPECT = {"linux": "cgroup2,systemd-run,advisory", "darwin": "advisory", "win32": "null"}
+DEFAULT_EXPECT = {"linux": "cgroup2,systemd-run,advisory", "darwin": "advisory", "win32": "jobobject"}
 
 # Touch every page (bytes * n writes them all) so the memory is resident, then hold it.
 CHILD = "import time; b = b'\\x01' * ({mb} << 20); time.sleep({hold})"
@@ -28,7 +28,7 @@ CHILD = "import time; b = b'\\x01' * ({mb} << 20); time.sleep({hold})"
 
 def _cordon() -> list[str]:
     found = shutil.which("cordon")
-    return [found] if found else [sys.executable, "-m", "features.wrapper.cli"]
+    return [found] if found else [sys.executable, "-m", "cordon.wrapper.cli"]
 
 
 def _parse(stdout: str) -> dict:
@@ -56,15 +56,17 @@ def check(result: dict, expected: set[str]) -> list[str]:
         problems.append(f"high_events={stats.get('high_events')} (expected > 0)")
     # The limit biting (high_events) is the enforcement proof. A warning is only owed once the
     # stall crosses the guard's own threshold; a throttle that barely hurt stays silent by design.
-    from features.control.intent import FeedbackPolicy
+    from cordon.control.intent import FeedbackPolicy
 
     stall = float(stats.get("memory_stall_s") or 0.0)
     owed = stall >= FeedbackPolicy().threshold_s(float(result.get("duration_s") or 0.0))
     if owed and not result.get("feedback"):
-        problems.append(f"stall {stall}s crossed the threshold but no feedback was emitted (source={stats.get('stall_source')!r})")
-    if not owed and result.get("feedback") and not stats.get("oom_kills") and not stats.get("froze"):
+        problems.append(
+            f"stall {stall}s crossed the threshold but no feedback was emitted (source={stats.get('stall_source')!r})"
+        )
+    if not owed and result.get("feedback") and not stats.get("oom_kills"):
         problems.append(f"feedback emitted for a {stall}s stall below the threshold")
-    expected_source = "watchdog" if backend == "advisory" else "psi"
+    expected_source = {"advisory": "watchdog", "jobobject": "job"}.get(backend, "psi")
     if stats.get("stall_source") != expected_source:
         problems.append(f"stall_source={stats.get('stall_source')!r}, expected {expected_source!r}")
     return problems
@@ -75,7 +77,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--expect", default=DEFAULT_EXPECT.get(sys.platform, "null"),
                         help="comma-separated acceptable backend names")  # fmt: skip
     parser.add_argument("--hint", default="memory:64M,cpu:low", help="AGENT_RESOURCE_HINT for the call")
-    parser.add_argument("--mb", type=int, default=200, help="MB the child allocates")
+    # 1.5x the 64M hint crosses memory.high; 3x (200) could be throttled past --timeout on runners without swap.
+    parser.add_argument("--mb", type=int, default=96, help="MB the child allocates")
     parser.add_argument("--hold", type=float, default=1.5, help="seconds the child holds the memory")
     parser.add_argument("--timeout", type=float, default=120.0)
     args = parser.parse_args(argv)

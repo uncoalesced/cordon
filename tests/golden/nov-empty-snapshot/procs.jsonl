@@ -1,0 +1,21 @@
+{"pid":26916,"ppid":20040,"created":1795010243.788,"name":"cmd.exe","cmd":"C:\\74j0787\\51923375\\cmd.exe /d /s /c claude --540j9 36j62 -p"}
+{"pid":20556,"ppid":26916,"created":1795010244.419,"name":"claude.exe","cmd":"claude --540j9 36j62 -p"}
+{"pid":31000,"ppid":20556,"created":1795010246.396,"name":"bash.exe","cmd":"C:\\2707698 2128q\\Git\\523\\bash.exe -c node -e \"80q9q1j(80q9q1j('path').jq0q(929q761.259.CLAUDE_PLUGIN_q97q.544q4(144498.38j53q66654j(92)).jq0q('/'), 'hooks/96546j66-38092162.js'))\""}
+{"pid":42840,"ppid":20556,"created":1795010246.692,"name":"cmd.exe","cmd":"C:\\74j0787\\51923375\\cmd.exe /d /s /c npx ^-y^ ^37515j-38837714-524@194294^"}
+{"pid":12488,"ppid":42840,"created":1795010246.707,"name":"372q517.exe","cmd":"\\??\\C:\\74j0787\\51923375\\372q517.exe 960"}
+{"pid":38208,"ppid":42840,"created":1795010248.044,"name":"node.exe","cmd":"C:\\2707698 2128q\\62q258\\\\node.exe C:\\2707698 2128q\\62q258\\\\node_5401668\\621\\523\\npx-cli.js -y 37515j-38837714-524@194294"}
+{"pid":1676,"ppid":31000,"created":1795010246.412,"name":"372q517.exe","cmd":"\\??\\C:\\74j0787\\51923375\\372q517.exe 960"}
+{"pid":3000,"ppid":31000,"created":1795010246.85,"name":"bash.exe","cmd":"C:\\2707698 2128q\\Git\\523\\..\\718\\523\\bash.exe -c node -e \"80q9q1j(80q9q1j('path').jq0q(929q761.259.CLAUDE_PLUGIN_q97q.544q4(144498.38j53q66654j(92)).jq0q('/'), 'hooks/96546j66-38092162.js'))\""}
+{"pid":30648,"ppid":3000,"created":1795010247.42,"name":"node.exe","cmd":"C:\\2707698 2128q\\62q258\\node.exe -e 80q9q1j(80q9q1j('path').jq0q(929q761.259.CLAUDE_PLUGIN_q97q.544q4(144498.38j53q66654j(92)).jq0q('/'), 'hooks/96546j66-38092162.js'))"}
+{"pid":34452,"ppid":30648,"created":1795010247.913,"name":"node.exe","cmd":"C:\\2707698 2128q\\62q258\\node.exe ~\\.claude\\plugins\\cache\\96546j66\\96546j66\\5.3.3\\hooks\\96546j66-5j4.js"}
+{"pid":31108,"ppid":20556,"created":1795010252.743,"name":"bash.exe","cmd":"C:\\2707698 2128q\\Git\\523\\bash.exe -c node -e \"80q9q1j(80q9q1j('path').jq0q(929q761.259.CLAUDE_PLUGIN_q97q.544q4(144498.38j53q66654j(92)).jq0q('/'), 'hooks/96546j66-540j-1j01203.js'))\""}
+{"pid":30460,"ppid":20556,"created":1795010252.772,"name":"bash.exe","cmd":"C:\\2707698 2128q\\Git\\523\\bash.exe -c node \"${CLAUDE_PLUGIN_q97q}/502/hooks/3776820-540j-1j01203.js\""}
+{"pid":35536,"ppid":30460,"created":1795010252.789,"name":"372q517.exe","cmd":"\\??\\C:\\74j0787\\51923375\\372q517.exe 960"}
+{"pid":25596,"ppid":31108,"created":1795010252.759,"name":"372q517.exe","cmd":"\\??\\C:\\74j0787\\51923375\\372q517.exe 960"}
+{"pid":30776,"ppid":31108,"created":1795010253.107,"name":"bash.exe","cmd":"C:\\2707698 2128q\\Git\\523\\..\\718\\523\\bash.exe -c node -e \"80q9q1j(80q9q1j('path').jq0q(929q761.259.CLAUDE_PLUGIN_q97q.544q4(144498.38j53q66654j(92)).jq0q('/'), 'hooks/96546j66-540j-1j01203.js'))\""}
+{"pid":2972,"ppid":30460,"created":1795010253.236,"name":"bash.exe","cmd":"C:\\2707698 2128q\\Git\\523\\..\\718\\523\\bash.exe -c node \"${CLAUDE_PLUGIN_q97q}/502/hooks/3776820-540j-1j01203.js\""}
+{"pid":24156,"ppid":20556,"created":1795010253.872,"name":"claude.exe","cmd":"rg --no-372j6j --38495 --33q333 E:\\2925j709283"}
+{"pid":12648,"ppid":24156,"created":1795010253.882,"name":"372q517.exe","cmd":"\\??\\C:\\74j0787\\51923375\\372q517.exe 960"}
+{"pid":5428,"ppid":20556,"created":1795010254.102,"name":"grep.exe","cmd":"C:\\2707698 2128q\\Git\\718\\523\\grep.exe -F \"19q2\":\"3169q5-14q61\" ~/.claude/92991q66/E--2925j709283/75j7q274-5494-4933-53j7-7j477q7j753j.j4jj7"}
+{"pid":35320,"ppid":20556,"created":1795010254.855,"name":"1970618q.exe","cmd":"C:\\74j0787\\149949j4\\1970618q.exe /239 42840 /T /F"}
+{"pid":31492,"ppid":35320,"created":1795010254.874,"name":"372q517.exe","cmd":"\\??\\C:\\74j0787\\51923375\\372q517.exe 960"}

@@ -8,7 +8,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-f5c400?style=flat-square&labelColor=0d0d10" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/python-3.11%2B-f5c400?style=flat-square&labelColor=0d0d10" alt="Python 3.11+">
   <img src="https://img.shields.io/badge/measurement-linux%20%7C%20macOS%20%7C%20windows-f5c400?style=flat-square&labelColor=0d0d10" alt="Measurement: Linux, macOS, Windows">
-  <img src="https://img.shields.io/badge/limits-linux%20cgroup%20v2%20%7C%20macOS%20advisory-9a5b00?style=flat-square&labelColor=0d0d10" alt="Limits: Linux cgroup v2, macOS advisory">
+  <img src="https://img.shields.io/badge/limits-linux%20cgroup%20v2%20%7C%20windows%20job%20objects%20%7C%20macOS%20advisory-9a5b00?style=flat-square&labelColor=0d0d10" alt="Limits: Linux cgroup v2, Windows Job Objects, macOS advisory">
   <a href="docs/stage1-design.md"><img src="https://img.shields.io/badge/grounded%20in-AgentCgroup%20%2F%20AgentSight-0d0d10?style=flat-square&labelColor=f5c400" alt="Grounded in AgentCgroup / AgentSight"></a>
 </p>
 
@@ -100,10 +100,17 @@ claims anything, so it won't tell you a backend works when it doesn't.
 | Linux, only `systemctl --user` works | `systemd-run --user --scope` | the same limits, applied by systemd |
 | Linux without usable cgroups (WSL1, proot, locked-down containers) | `advisory` | `nice` for CPU, a memory watchdog that warns |
 | macOS | `advisory` | `nice`, plus `taskpolicy -b` for low-priority work, and a memory watchdog |
-| Windows | `null` | runs the command untouched and records what it would have applied |
+| Windows | `jobobject`, one Job Object per command | CPU weight and priority enforced; the whole tree's memory counted by the kernel and watched; `--hard` caps it |
 
 The first row is the one most Linux desktops land on, and it needs no sudo. Earlier versions of
 Cordon only tried the cgroup root, which meant nobody without root got real limits.
+
+Windows can't throttle memory the way `memory.high` does: a job can only refuse allocations. So by
+default a Windows job *watches* memory (kernel-accounted peak, time over the limit, the same agent
+note) and lets the command finish. `cordon control run --hard ...` sets a real cap instead:
+allocations past the limit fail and most programs exit with an out-of-memory error. The command
+starts suspended and joins its job before it runs, so nothing it spawns escapes. `cpu:low` runs at
+idle priority.
 
 Hints set the size. `AGENT_RESOURCE_HINT=memory:high` (or `--hint`) picks a tier:
 
@@ -158,9 +165,10 @@ cordon install-hooks --scope user --write            # every repo (~/.claude/set
 cordon install-hooks --target path/to/repo --agent codex --write
 ```
 
-This writes `.codex/hooks.json` and turns on `codex_hooks = true` in `.codex/config.toml`, since
-hooks are still opt-in there. Run `/hooks` inside Codex once to trust it. It's the newest hook
-system of the five, so check that it fires on your version before trusting the numbers.
+This writes `.codex/hooks.json` and sets `hooks = true` under `[features]` in
+`.codex/config.toml`, replacing the old `codex_hooks` alias if it's there. Current Codex has hooks
+on by default; versions that predate the `hooks` key only read `codex_hooks`. Run `/hooks` inside Codex once to trust it, and check that it fires
+on your version before trusting the numbers.
 
 **Hermes Agent**
 
@@ -186,8 +194,9 @@ cordon install-hooks --target path/to/repo --agent cursor --write
 cordon install-hooks --target path/to/repo --agent gemini --write
 ```
 
-Hooks are on by default from v0.26.0. Google is moving some users from Gemini CLI to Antigravity
-CLI, so check which one you actually have.
+Hooks are on by default from v0.26.0. Since 18 June 2026, Gemini CLI only works with paid API
+keys or Code Assist Standard/Enterprise licenses, and other users were moved to Antigravity CLI
+(`agy`), so check which one you actually have.
 
 **Aider, or anything without hooks**
 
@@ -238,6 +247,11 @@ A few decisions worth knowing about:
 - When two calls overlap, a new process goes to whichever started most recently, and both calls
   get marked *shared* in the report.
 
+Under the default http transport, events go to `cordon serve`, a daemon listening on loopback
+(127.0.0.1) without authentication: any local user can post events to it. It's meant for
+single-user machines; on a shared multi-user host, install with `--transport command` instead.
+See [SECURITY.md](SECURITY.md).
+
 Every hook exits 0 no matter what goes wrong inside it. Failures go to `runs/<id>/cordon.log`,
 `sampler.stderr` or `finalize.stderr`. A broken measurement must never break the agent.
 
@@ -256,14 +270,57 @@ cordon analyze --runs runs --out findings.md   # --json for raw numbers
 cordon control contend --out contention.md     # guarded vs unguarded under CPU contention
 ```
 
+## MCP server
+
+`cordon mcp` is a read-only MCP server over stdio. It lets an agent ask about its own recorded
+sessions. Tools: `list_sessions`, `session_summary`, `top_calls` (by `cpu`, `memory` or `wall`)
+and `query`, which runs one `SELECT` over a read-only SQLite export of the runs. Every tool has an
+output schema, so Code Mode snippets can chain them. Command text comes back redacted.
+
+```bash
+claude mcp add cordon -- cordon mcp
+```
+
+Or in an `mcp.json` / `.mcp.json`:
+
+```json
+{ "mcpServers": { "cordon": { "command": "cordon", "args": ["mcp"] } } }
+```
+
+It reads the same run root as `cordon report`. Pass `--runs <dir>` or set `CORDON_RUN_ROOT` to
+point it somewhere else.
+
+### Install everywhere, or as a Claude Code plugin
+
+```bash
+cordon install --client all --dry-run   # show what would be written, change nothing
+cordon install --client all             # hooks for Claude Code, Codex, Gemini, Cursor, Hermes
+```
+
+`all` skips clients it cannot find on your PATH. OpenCode and VS Code get the MCP server only
+(`opencode.json`, `.vscode/mcp.json`); Cordon does not record hooks there yet.
+
+In Claude Code, the plugin adds the skill, the MCP server and `/cordon:report`:
+
+```
+/plugin marketplace add uncoalesced/cordon
+/plugin install cordon --marketplace uncoalesced/cordon
+```
+
+The plugin needs `cordon-cli` on your PATH (`pip install cordon-cli`) and does not install hooks
+by itself: run `cordon install --client claude-code` once.
+
+<!-- mcp-name: io.github.uncoalesced/cordon -->
+
 ## Layout
 
 ```
 assets/             logo, banner, social preview (see docs/design-language.md)
-features/host.py    the one place Linux, macOS and Windows differ: paths, quoting, detaching, data dirs
-features/wrapper/   hooks, sampler, reducer, finalize/report/status, doctor, agent registry, wrap
-features/analysis/  the analysis passes and the report
-features/control/   probe, hints, cgroup / systemd-run / advisory backends, guarded runner
+cordon/mcp.py     `cordon mcp`: stdio MCP server over recorded runs
+cordon/host.py    the one place Linux, macOS and Windows differ: paths, quoting, detaching, data dirs
+cordon/wrapper/   hooks, sampler, reducer, finalize/report/status, doctor, agent registry, wrap
+cordon/analysis/  the analysis passes and the report
+cordon/control/   probe, hints, cgroup / systemd-run / advisory backends, guarded runner
 scripts/            e2e_control.py, the real-kernel limit check CI runs on Linux and macOS
 docs/               design notes and findings
 tests/              pytest suite

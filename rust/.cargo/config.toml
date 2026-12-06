@@ -1,0 +1,6 @@
+# Engineered by uncoalesced
+
+# Static CRT: a venv's Scripts dir does not guarantee VCRUNTIME140.dll, and a hook that fails to
+# load would fail the agent's tool call.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]
