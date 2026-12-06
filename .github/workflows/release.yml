@@ -29,7 +29,7 @@ jobs:
           python -m pip install --upgrade pip build twine
           python -m build --sdist
           python -m twine check dist/*
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-sdist
           path: dist/*
@@ -66,7 +66,7 @@ jobs:
           "$bin/cordon" doctor
           "$bin/cordon" install --client all --dry-run --target "$RUNNER_TEMP"
           test -x "$bin/cordon-hook" || test -f "$bin/cordon-hook.exe"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-wheel-${{ matrix.os }}
           path: dist/*
