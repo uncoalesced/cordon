@@ -56,6 +56,7 @@ packages = ["cordon"]
 include = [
     "cordon", "tests", "scripts", "README.md", "CHANGELOG.md", "LICENSE", "hatch_build.py",
     "rust/Cargo.toml", "rust/Cargo.lock", "rust/.cargo", "rust/cordon-hook/Cargo.toml", "rust/cordon-hook/src",
+    "rust/cordon-sampler/Cargo.toml", "rust/cordon-sampler/src",
 ]
 
 [tool.pytest.ini_options]
