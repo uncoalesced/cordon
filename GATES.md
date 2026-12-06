@@ -66,7 +66,9 @@ Baseline 2026-10-27 (origin/main f30002c): 492 passed, 2 skipped, coverage 92%. 
 - [x] G14 Parentheses case study + sanitized example bundle, numbers regenerated
   CHECK: python scripts/case_study_stats.py --check; pytest tests/test_case_study.py tests/test_example_bundle.py tests/test_paper1.py
   EVIDENCE: 2026-12-06 numbers.json matches 138 loaded runs; 25 passed; gates/L8.md, docs/case-study, docs/paper1, docs/examples/sample-run
-- [ ] G15 README restructured, privacy/terms, SECURITY/CONTRIBUTING, CHANGELOG current
+- [x] G15 README restructured, privacy/terms, SECURITY/CONTRIBUTING, CHANGELOG current
+  CHECK: pytest tests/test_readme_commands.py (commands exist, links resolve, no private strings); gates/L10.md
+  EVIDENCE: 2026-12-06 9 passed; full suite 785 passed, 8 skipped; ruff clean. Cursor, Hermes, opencode/vscode, the plugin marketplace path and Linux/macOS enforcement are marked unverified in the README. Version stays 1.1.0.
 - [ ] G16 all CI jobs green on PR
 
 ## v2 sprint (L0 audit fixes)
