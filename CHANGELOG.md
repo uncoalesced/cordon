@@ -2,6 +2,40 @@
 
 ## Unreleased (v2)
 
+The version number stays 1.1.0 until the release is cut.
+
+### Install and setup
+- **`cordon install --client`** installs hooks for `claude-code`, `codex`, `gemini`, `cursor` and
+  `hermes`, and the MCP server for `opencode` and `vscode`. `--client all` skips clients not found
+  on your PATH, and `--dry-run` shows what would be written without writing it. The opencode and
+  vscode config shapes were written from memory and not checked against a live client.
+- **Claude Code plugin** (`.claude-plugin/`): a skill, the MCP server and `/cordon:report`, with a
+  local marketplace manifest. `claude plugin validate .` passes; adding it from a marketplace in a
+  live session has not been run.
+- **Release workflow** (`.github/workflows/release.yml`) builds and smoke-tests an sdist and a
+  platform wheel per OS, and drafts a GitHub Release on a `v*` tag. It has not run on GitHub yet and
+  publishes nothing to PyPI. `server.json` is a draft for the MCP Registry; nothing is submitted.
+- The Python package is now `cordon` (was `features`) and installs as `cordon-cli`, with the
+  `cordon` and `cordon-cli` commands. Builds use hatchling. `rust/cordon-hook` and
+  `rust/cordon-sampler` are compiled into the wheel when cargo is available.
+- The Codex installer writes `hooks = true` under `[features]` instead of the deprecated `codex_hooks`.
+- The sdist now includes the Rust sampler sources, so an sdist builds into a wheel.
+
+### A quiet recording daemon
+- **`cordon serve`** is one per-user daemon on loopback. Claude Code hooks POST events to it instead
+  of starting a hook process per tool call, and it samples every live session in its own thread,
+  writes `markers.jsonl` as the only writer, and writes `report.md` itself on SessionEnd.
+  Measured on Windows: 3.3 ms median per tool event over http, against about 330 ms for a command hook.
+- Sessions whose agent died or went idle are finalized by the daemon. It exits after an hour with
+  no live agent.
+- `cordon serve --ensure` is the SessionStart command: it starts the daemon if needed and registers
+  the session. No console window appears on Windows.
+- `--transport command` keeps one short process per event, with no listening port.
+- The daemon is unauthenticated on loopback and meant for single-user machines. See SECURITY.md.
+- **Native hook** (`rust/cordon-hook`): for Codex, Gemini CLI, Cursor and Hermes, `cordon hook` is
+  replaced by a small binary that POSTs to the daemon and falls back to the Python hook if the
+  daemon is down. Windows: 17.6 ms median against 285 ms for the Python hook.
+
 ### Reports you can trust, from a week of real use on Parentheses
 - **Peer hooks no longer billed to tool calls.** Under the http transport other plugins' hooks
   start at the same instant as the call, so every call (Read and Write included) was charged
@@ -20,14 +54,32 @@
 - **Empty sessions** are marked in summary.json, hidden by `status` (`--all` shows them) and
   left out of aggregate figures; `report --last` skips them. SessionStart records `origin.json`.
 - **No torn markers:** every marker append is one locked `O_APPEND` write (`cordon/lockfile.py`).
+- **Code Mode:** a REPL call is recorded as a parent span with the calls its code made as children,
+  and the report gains a "Code Mode steps" section. Runs without REPL calls report as before. The
+  payload shape was read from the Claude Code 2.1.327 binary; it has not been captured from a
+  live Code Mode session.
 
-### Windows limits
-- New `jobobject` backend (`cordon/control/windows_job.py`): each `control run` command runs in
-  its own Job Object, started suspended so nothing it spawns escapes. CPU weight maps to the
-  job's weight-based rate control (1..9), `cpu:low` to idle priority. The kernel accounts the
-  tree's committed memory; over the limit it is watched and reported, since Windows cannot
-  throttle. `control run --hard` sets a hard cap (allocations past it fail) and tells the agent.
+### Privacy
+- **Write-time redaction** (`cordon/redact.py`): home folders become `~`, secrets become
+  `<redacted>` and email addresses `<email>` in tool inputs, process command lines, hook commands
+  and the session origin before they reach a run directory. Reducer output is redacted again, so
+  older runs come out clean. summary.json carries `schema_version` 2.
+- Session ids that could point outside the runs folder (path separators, `..`, drive letters) are
+  replaced by a hash.
+
+### Limits
+- **Windows Job Objects** (`cordon/control/windows_job.py`): each `control run` command runs in its
+  own job, started suspended so nothing it spawns escapes. CPU weight maps to the job's
+  weight-based rate control (1..9), `cpu:low` to idle priority. The kernel accounts the tree's
+  committed memory; over the limit it is watched and reported, since Windows cannot throttle.
+  `control run --hard` sets a hard cap (allocations past it fail) and tells the agent. Checked with
+  a real 500 MB allocator on Windows 11, and by the Windows CI test job.
 - `control probe` reports the `job` tier on Windows.
+- An explicit `--hint` beats an inherited `AGENT_RESOURCE_HINT`. Sizes under 1 MiB (`memory:0`,
+  `memory:512`) fall back to the tier. A timeout kills the whole process tree, cleanup runs on any
+  exception, and a child killed by signal N returns 128+N.
+- The sampler no longer fires a burst of catch-up ticks after a stall and re-tracks recycled pids.
+  The Windows hard cap counts as hit only when the peak reaches the limit.
 
 ### Faster sampling and reducing
 - Windows wheels ship `cordon-sampler.exe` (rust/cordon-sampler). The sampler reads the agent's
@@ -35,6 +87,24 @@
   When the binary is missing or fails, sampling carries on with psutil.
 - `reduce` no longer scans every call for every process, and no longer deep-copies samples
   it throws away: the largest golden run reduces in 90 ms instead of 166 ms, output unchanged.
+
+### MCP server
+- **`cordon mcp`** is a read-only MCP server over stdio, with no new dependency. Tools:
+  `list_sessions`, `session_summary`, `top_calls` and `query`, which runs one `SELECT` over a
+  read-only SQLite export of the runs. Every tool has an output schema, so Code Mode snippets can
+  chain them, and command text comes back redacted.
+
+### Case study, paper and examples
+- `docs/case-study`: Cordon on a private training and data workflow (138 runs), with every number
+  regenerated from the run directories by `scripts/case_study_stats.py`.
+- `docs/paper1`: the first Cordon paper, an empirical per-tool-call resource profile.
+- `docs/examples/sample-run`: a pseudonymized report bundle you can read without installing anything.
+- `tests/golden/`: eight pseudonymized real runs that pin the reducer's output.
+
+### Docs and project
+- README restructured; added CONTRIBUTING.md; SECURITY.md documents the loopback daemon.
+- New brand assets (Sandy Brown on graphite); see `docs/design-language.md`.
+- Lint (ruff) and a dependency audit run in CI.
 
 ## v1.1.0: macOS and Linux
 
